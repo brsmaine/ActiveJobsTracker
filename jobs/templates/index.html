@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BRS Jobs Workflow - DEV</title>
+    <style>
+        :root {
+            --bg-body: #090d16;
+            --bg-surface: #111827;
+            --bg-header: #1e293b;
+            --bg-row-hover: #1a2436;
+            --border-color: #1f2937;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --accent: #3b82f6;
+            --accent-hover: #60a5fa;
+            --success: #10b981;
+            --danger: #ef4444;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            margin: 0;
+            padding: 1.5rem;
+            background-color: var(--bg-body);
+            color: var(--text-primary);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .header-bar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 1.25rem;
+            padding-bottom: 0.85rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .title-row {
+            display: flex;
+            align-items: center;
+            gap: 0.65rem;
+        }
+
+        .title-group h2 {
+            margin: 0;
+            font-size: 1.4rem;
+            font-weight: 600;
+            letter-spacing: -0.02em;
+        }
+
+        .dev-badge {
+            background-color: rgba(245, 158, 11, 0.18);
+            color: #fbbf24;
+            border: 1px solid rgba(245, 158, 11, 0.45);
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            padding: 0.2rem 0.55rem;
+            border-radius: 6px;
+            text-transform: uppercase;
+        }
+
+        .title-group p {
+            margin: 0.2rem 0 0 0;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        .controls-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .search-box {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .search-box input {
+            background-color: var(--bg-surface);
+            color: var(--text-primary);
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 0.45rem 2rem 0.45rem 0.85rem;
+            font-size: 0.875rem;
+            width: 260px;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .search-box input::placeholder {
+            color: #64748b;
+        }
+
+        .search-box input:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.25);
+        }
+
+        .clear-btn {
+            position: absolute;
+            right: 8px;
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 1rem;
+            cursor: pointer;
+            display: none;
+            padding: 0 4px;
+            line-height: 1;
+        }
+
+        .clear-btn:hover {
+            color: var(--text-primary);
+        }
+
+        .filter-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            background-color: var(--bg-surface);
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 0.42rem 0.8rem;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            cursor: pointer;
+            user-select: none;
+            transition: all 0.15s ease;
+        }
+
+        .filter-pill:hover {
+            border-color: #475569;
+            color: var(--text-primary);
+        }
+
+        .filter-pill.active {
+            background-color: rgba(245, 158, 11, 0.15);
+            border-color: rgba(245, 158, 11, 0.5);
+            color: #fbbf24;
+        }
+
+        .clear-highlights-btn {
+            background-color: var(--bg-surface);
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 0.42rem 0.8rem;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            cursor: pointer;
+            display: none;
+            transition: all 0.15s ease;
+        }
+
+        .clear-highlights-btn:hover {
+            border-color: #ef4444;
+            color: #fca5a5;
+            background-color: rgba(239, 68, 68, 0.12);
+        }
+
+        #status-msg {
+            font-size: 0.85rem;
+            font-weight: 500;
+            padding: 0.4rem 0.9rem;
+            border-radius: 9999px;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+            white-space: nowrap;
+        }
+
+        #status-msg.visible { opacity: 1; }
+        #status-msg.saving { background-color: rgba(148, 163, 184, 0.15); color: var(--text-secondary); }
+        #status-msg.success { background-color: rgba(16, 185, 129, 0.15); color: var(--success); border: 1px solid rgba(16, 185, 129, 0.3); }
+        #status-msg.error-toast { background-color: rgba(239, 68, 68, 0.15); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.3); }
+
+        .error {
+            background-color: rgba(239, 68, 68, 0.12);
+            color: #fca5a5;
+            padding: 1rem;
+            border: 1px solid rgba(239, 68, 68, 0.35);
+            border-radius: 8px;
+            margin-bottom: 1rem;
+        }
+
+        .table-wrapper {
+            background-color: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            overflow: auto;
+            max-height: calc(100vh - 135px);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+        }
+
+        table {
+            width: max-content;
+            min-width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+        }
+
+        th, td {
+            padding: 10px 12px;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+            border-right: 1px solid rgba(31, 41, 55, 0.5);
+            font-size: 0.85rem;
+            white-space: nowrap;
+            transition: background-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        th {
+            background-color: var(--bg-header);
+            color: var(--text-secondary);
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.72rem;
+            letter-spacing: 0.05em;
+            position: sticky;
+            top: 0;
+            z-index: 2;
+        }
+
+        /* Sticky Job No & Client Name columns when scrolling horizontally */
+        th.sticky-col-1, td.sticky-col-1 {
+            position: sticky;
+            left: 0;
+            z-index: 1;
+            background-color: var(--bg-surface);
+        }
+        th.sticky-col-2, td.sticky-col-2 {
+            position: sticky;
+            left: 95px;
+            z-index: 1;
+            background-color: var(--bg-surface);
+            border-right: 2px solid #334155;
+        }
+        th.sticky-col-1, th.sticky-col-2 {
+            background-color: var(--bg-header);
+            z-index: 3;
+        }
+
+        tbody tr:hover td:not(.cell-highlighted) {
+            background-color: var(--bg-row-hover);
+        }
+
+        th.center, td.center {
+            text-align: center;
+        }
+
+        td.check-cell {
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .mono {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        }
+
+        .job-col {
+            color: #93c5fd;
+            font-weight: 600;
+            min-width: 95px;
+        }
+
+        .client-col {
+            max-width: 220px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* Modern custom checkboxes */
+        input[type="checkbox"] {
+            appearance: none;
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            background-color: #0f172a;
+            border: 1.5px solid #475569;
+            border-radius: 4px;
+            cursor: pointer;
+            display: inline-grid;
+            place-content: center;
+            transition: all 0.15s ease;
+            vertical-align: middle;
+        }
+
+        input[type="checkbox"]:hover {
+            border-color: var(--accent-hover);
+        }
+
+        input[type="checkbox"]:checked {
+            background-color: var(--accent);
+            border-color: var(--accent);
+        }
+
+        input[type="checkbox"]:checked::before {
+            content: "";
+            width: 10px;
+            height: 10px;
+            background-color: #ffffff;
+            clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+        }
+
+        /* Default Cell Highlight (Blue) */
+        td.check-cell.cell-highlighted {
+            background-color: rgba(59, 130, 246, 0.25) !important;
+            box-shadow: inset 0 0 0 1.5px #3b82f6;
+        }
+
+        /* Green columns (Chris & Field Work) */
+        th.col-green {
+            background-color: rgba(34, 197, 94, 0.2);
+            color: #4ade80;
+            border-bottom: 2px solid #22c55e;
+        }
+        td.col-green {
+            background-color: rgba(34, 197, 94, 0.06);
+        }
+        tbody tr:hover td.col-green:not(.cell-highlighted) {
+            background-color: rgba(34, 197, 94, 0.13);
+        }
+        td.col-green.cell-highlighted {
+            background-color: rgba(34, 197, 94, 0.28) !important;
+            box-shadow: inset 0 0 0 1.5px #22c55e;
+        }
+        input[type="checkbox"].green-box {
+            border-color: rgba(34, 197, 94, 0.5);
+        }
+        input[type="checkbox"].green-box:hover {
+            border-color: #4ade80;
+        }
+        input[type="checkbox"].green-box:checked {
+            background-color: #22c55e;
+            border-color: #22c55e;
+        }
+
+        /* Blue columns (Research Dept) */
+        th.col-blue {
+            background-color: rgba(59, 130, 246, 0.22);
+            color: #60a5fa;
+            border-bottom: 2px solid #3b82f6;
+        }
+        td.col-blue {
+            background-color: rgba(59, 130, 246, 0.07);
+        }
+        tbody tr:hover td.col-blue:not(.cell-highlighted) {
+            background-color: rgba(59, 130, 246, 0.14);
+        }
+        td.col-blue.cell-highlighted {
+            background-color: rgba(59, 130, 246, 0.30) !important;
+            box-shadow: inset 0 0 0 1.5px #3b82f6;
+        }
+        input[type="checkbox"].blue-box {
+            border-color: rgba(59, 130, 246, 0.55);
+        }
+        input[type="checkbox"].blue-box:hover {
+            border-color: #60a5fa;
+        }
+        input[type="checkbox"].blue-box:checked {
+            background-color: #3b82f6;
+            border-color: #3b82f6;
+        }
+
+        /* Pink columns (CAD & CAD Changes) */
+        th.col-pink {
+            background-color: rgba(236, 72, 153, 0.22);
+            color: #f472b6;
+            border-bottom: 2px solid #ec4899;
+        }
+        td.col-pink {
+            background-color: rgba(236, 72, 153, 0.07);
+        }
+        tbody tr:hover td.col-pink:not(.cell-highlighted) {
+            background-color: rgba(236, 72, 153, 0.14);
+        }
+        td.col-pink.cell-highlighted {
+            background-color: rgba(236, 72, 153, 0.30) !important;
+            box-shadow: inset 0 0 0 1.5px #ec4899;
+        }
+        input[type="checkbox"].pink-box {
+            border-color: rgba(236, 72, 153, 0.55);
+        }
+        input[type="checkbox"].pink-box:hover {
+            border-color: #f472b6;
+        }
+        input[type="checkbox"].pink-box:checked {
+            background-color: #ec4899;
+            border-color: #ec4899;
+        }
+
+        /* Orange columns (Nicholas Reviews) */
+        th.col-orange {
+            background-color: rgba(249, 115, 22, 0.22);
+            color: #fb923c;
+            border-bottom: 2px solid #f97316;
+        }
+        td.col-orange {
+            background-color: rgba(249, 115, 22, 0.07);
+        }
+        tbody tr:hover td.col-orange:not(.cell-highlighted) {
+            background-color: rgba(249, 115, 22, 0.14);
+        }
+        td.col-orange.cell-highlighted {
+            background-color: rgba(249, 115, 22, 0.30) !important;
+            box-shadow: inset 0 0 0 1.5px #f97316;
+        }
+        input[type="checkbox"].orange-box {
+            border-color: rgba(249, 115, 22, 0.55);
+        }
+        input[type="checkbox"].orange-box:hover {
+            border-color: #fb923c;
+        }
+        input[type="checkbox"].orange-box:checked {
+            background-color: #f97316;
+            border-color: #f97316;
+        }
+
+        /* Yellow Invoicing column highlight */
+        th.col-yellow {
+            background-color: rgba(234, 179, 8, 0.22);
+            color: #facc15;
+            border-bottom: 2px solid #eab308;
+        }
+        td.col-yellow {
+            background-color: rgba(234, 179, 8, 0.07);
+        }
+        tbody tr:hover td.col-yellow:not(.cell-highlighted) {
+            background-color: rgba(234, 179, 8, 0.14);
+        }
+        td.col-yellow.cell-highlighted {
+            background-color: rgba(234, 179, 8, 0.30) !important;
+            box-shadow: inset 0 0 0 1.5px #eab308;
+        }
+        input[type="checkbox"].yellow-box {
+            border-color: rgba(234, 179, 8, 0.55);
+        }
+        input[type="checkbox"].yellow-box:hover {
+            border-color: #facc15;
+        }
+        input[type="checkbox"].yellow-box:checked {
+            background-color: #eab308;
+            border-color: #eab308;
+        }
+        input[type="checkbox"].yellow-box:checked::before {
+            background-color: #090d16;
+        }
+
+        /* Dark mode date pickers */
+        input[type="date"] {
+            background-color: #0f172a;
+            color: var(--text-primary);
+            border: 1px solid #334155;
+            border-radius: 5px;
+            padding: 4px 8px;
+            font-family: inherit;
+            font-size: 0.8rem;
+            color-scheme: dark;
+            cursor: pointer;
+        }
+
+        input[type="date"]:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        /* Amber highlight when a deadline date is set */
+        input[type="date"].deadline-picker.has-deadline {
+            border-color: #f59e0b;
+            background-color: rgba(245, 158, 11, 0.15);
+            color: #fbbf24;
+            font-weight: 500;
+        }
+
+        .no-matches {
+            text-align: center;
+            padding: 2.5rem;
+            color: var(--text-secondary);
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="header-bar">
+        <div class="title-group">
+            <div class="title-row">
+                <h2>Active BRS Jobs</h2>
+                <span class="dev-badge">DEV</span>
+            </div>
+            <p><span id="visible-count">{{ rows|length }}</span> of {{ rows|length }} active {{ 'job' if rows|length == 1 else 'jobs' }} &bull; BRS_GIS_DEV</p>
+        </div>
+
+        <div class="controls-bar">
+            <span id="status-msg"></span>
+
+            <button type="button" id="clear-highlights-btn" class="clear-highlights-btn" onclick="clearAllHighlights()">
+                Clear Highlights (<span id="highlight-count">0</span>)
+            </button>
+
+            <label class="filter-pill" id="deadline-pill">
+                <input type="checkbox" id="deadline-only" style="display:none;" onchange="filterTable()">
+                <span>Deadlines Only</span>
+            </label>
+
+            <div class="search-box">
+                <input type="text" id="search-input" placeholder="Search job, client, owner, town..." oninput="filterTable()">
+                <button type="button" id="clear-search" class="clear-btn" onclick="clearSearch()" title="Clear search">&times;</button>
+            </div>
+        </div>
+    </div>
+
+    {% if error %}
+        <div class="error">
+            <strong>Database Error:</strong> {{ error }}
+        </div>
+    {% elif rows %}
+        <div class="table-wrapper">
+            <table id="jobs-table">
+                <thead>
+                    <tr>
+                        <th class="sticky-col-1">Job No</th>
+                        <th class="sticky-col-2">Client Name</th>
+                        <th>Start Date</th>
+                        <th>Rev</th>
+                        <th>Owner</th>
+                        <th>Locus Addr</th>
+                        <th>Town</th>
+                        <th>Deadline</th>
+                        <th class="center">Active</th>
+                        <th class="center">Drone</th>
+                        <th class="center col-green">Sched Chris</th>
+                        <th class="center col-blue">Res Dept</th>
+                        <th class="center col-green">Field Work</th>
+                        <th class="center col-pink">CAD</th>
+                        <th class="center col-blue">Res Dept 2</th>
+                        <th class="center col-green">Chris 2nd</th>
+                        <th class="center col-pink">CAD Changes</th>
+                        <th class="center col-orange">Rev Nick</th>
+                        <th class="center">Back CAD/Res</th>
+                        <th class="center col-orange">Nick Rev 2</th>
+                        <th class="center">Prelim Client</th>
+                        <th class="center">Resp Client</th>
+                        <th class="center">Rem Prelim</th>
+                        <th class="center col-yellow">Invoicing</th>
+                        <th class="center">Finalize Plan</th>
+                        <th class="center">Close GIS</th>
+                        <th class="center">3 Copies</th>
+                        <th class="center">File Registry</th>
+                        <th>Date Closed</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% set bool_cols = [
+                        'active', 'drone', 'schedule_chris', 'res_dept',
+                        'field_work', 'cad', 'res_dept_2', 'chris_2nd_visit', 'cad_changes',
+                        'review_by_nick', 'back_to_cad_or_research', 'nicholas_review_2',
+                        'prelim_to_client', 'response_client', 'remove_prelim', 'invoicing',
+                        'finalize_plan', 'close_case_gis', 'three_copies', 'file_w_registry'
+                    ] %}
+                    {% set green_cols = ['schedule_chris', 'chris_2nd_visit', 'field_work'] %}
+                    {% set blue_cols = ['res_dept', 'res_dept_2'] %}
+                    {% set pink_cols = ['cad', 'cad_changes'] %}
+                    {% set orange_cols = ['review_by_nick', 'nicholas_review_2'] %}
+                    {% for row in rows %}
+                        <tr class="job-row"
+                            data-sid="{{ row['sid'] }}"
+                            data-search="{{ (row['job_no'] or '') ~ ' ' ~ (row['client_name'] or '') ~ ' ' ~ (row['rev_no'] or '') ~ ' ' ~ (row['owner'] or '') ~ ' ' ~ (row['locus_addr'] or '') ~ ' ' ~ (row['town'] or '') }}"
+                            data-has-deadline="{{ 'true' if row['is_there_a_deadline'] else 'false' }}">
+                            <td class="mono job-col sticky-col-1">{{ row['job_no'] if row['job_no'] is not none else '' }}</td>
+                            <td class="client-col sticky-col-2" title="{{ row['client_name'] or '' }}">{{ row['client_name'] if row['client_name'] is not none else '' }}</td>
+                            <td>
+                                <input type="date"
+                                       value="{{ row['start_date'].strftime('%Y-%m-%d') if row['start_date'] else '' }}"
+                                       onchange="updateField(this, {{ row['sid'] }}, 'start_date', this.value)">
+                            </td>
+                            <td class="mono">{{ row['rev_no'] if row['rev_no'] is not none else '' }}</td>
+                            <td>{{ row['owner'] if row['owner'] is not none else '' }}</td>
+                            <td>{{ row['locus_addr'] if row['locus_addr'] is not none else '' }}</td>
+                            <td>{{ row['town'] if row['town'] is not none else '' }}</td>
+                            <td>
+                                <input type="date"
+                                       class="deadline-picker {% if row['is_there_a_deadline'] %}has-deadline{% endif %}"
+                                       value="{{ row['is_there_a_deadline'].strftime('%Y-%m-%d') if row['is_there_a_deadline'] else '' }}"
+                                       onchange="updateField(this, {{ row['sid'] }}, 'is_there_a_deadline', this.value)">
+                            </td>
+
+                            {% for col in bool_cols %}
+                                {% if col == 'invoicing' %}
+                                    {% set td_class = 'col-yellow' %}
+                                    {% set box_class = 'yellow-box' %}
+                                {% elif col in orange_cols %}
+                                    {% set td_class = 'col-orange' %}
+                                    {% set box_class = 'orange-box' %}
+                                {% elif col in green_cols %}
+                                    {% set td_class = 'col-green' %}
+                                    {% set box_class = 'green-box' %}
+                                {% elif col in blue_cols %}
+                                    {% set td_class = 'col-blue' %}
+                                    {% set box_class = 'blue-box' %}
+                                {% elif col in pink_cols %}
+                                    {% set td_class = 'col-pink' %}
+                                    {% set box_class = 'pink-box' %}
+                                {% else %}
+                                    {% set td_class = '' %}
+                                    {% set box_class = '' %}
+                                {% endif %}
+                                <td class="center check-cell {{ td_class }}"
+                                    data-sid="{{ row['sid'] }}"
+                                    data-col="{{ col }}"
+                                    onclick="toggleCellHighlight(event, this)">
+                                    <input type="checkbox"
+                                           class="{{ box_class }}"
+                                           {% if row[col] %}checked{% endif %}
+                                           onchange="updateField(this, {{ row['sid'] }}, '{{ col }}', this.checked)">
+                                </td>
+                            {% endfor %}
+
+                            <td>
+                                <input type="date"
+                                       value="{{ row['date_file_closed'].strftime('%Y-%m-%d') if row['date_file_closed'] else '' }}"
+                                       onchange="updateField(this, {{ row['sid'] }}, 'date_file_closed', this.value)">
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            <div id="no-matches" class="no-matches">No matching jobs found.</div>
+        </div>
+    {% else %}
+        <p>No active jobs found.</p>
+    {% endif %}
+
+    <script>
+        let statusTimeout;
+        const STORAGE_KEY = "brs_jobs_dev_single_row_highlights_v1";
+
+        // Stored as an object mapping row sid -> column name (e.g., { "378": "cad", "380": "invoicing" })
+        function getSavedHighlights() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                const parsed = raw ? JSON.parse(raw) : {};
+                return (parsed && typeof parsed === "object" && !Array.isArray(parsed)) ? parsed : {};
+            } catch (e) {
+                return {};
+            }
+        }
+
+        function saveHighlights(map) {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
+            } catch (e) {
+                // Ignore storage quota errors
+            }
+        }
+
+        function updateHighlightUI() {
+            const count = document.querySelectorAll("td.check-cell.cell-highlighted").length;
+            const btn = document.getElementById("clear-highlights-btn");
+            const countSpan = document.getElementById("highlight-count");
+            if (btn && countSpan) {
+                countSpan.textContent = count;
+                btn.style.display = count > 0 ? "inline-block" : "none";
+            }
+        }
+
+        function restoreHighlights() {
+            const savedMap = getSavedHighlights();
+            document.querySelectorAll("td.check-cell").forEach(cell => {
+                const sid = cell.dataset.sid;
+                const col = cell.dataset.col;
+                if (savedMap[sid] === col) {
+                    cell.classList.add("cell-highlighted");
+                }
+            });
+            updateHighlightUI();
+        }
+
+        function toggleCellHighlight(event, cell) {
+            // Ignore clicks directly on the checkbox input itself
+            if (event.target.tagName.toLowerCase() === "input") {
+                return;
+            }
+
+            const sid = cell.dataset.sid;
+            const col = cell.dataset.col;
+            const row = cell.closest("tr");
+            const savedMap = getSavedHighlights();
+            const wasHighlighted = cell.classList.contains("cell-highlighted");
+
+            // Clear any existing highlight on the same row first
+            if (row) {
+                row.querySelectorAll("td.check-cell.cell-highlighted").forEach(otherCell => {
+                    otherCell.classList.remove("cell-highlighted");
+                });
+            }
+
+            if (wasHighlighted) {
+                // Clicking the already-highlighted cell toggles it off
+                delete savedMap[sid];
+            } else {
+                // Highlight this cell and store it as the single active cell for this row
+                cell.classList.add("cell-highlighted");
+                savedMap[sid] = col;
+            }
+
+            saveHighlights(savedMap);
+            updateHighlightUI();
+        }
+
+        function clearAllHighlights() {
+            document.querySelectorAll("td.check-cell.cell-highlighted").forEach(cell => {
+                cell.classList.remove("cell-highlighted");
+            });
+            saveHighlights({});
+            updateHighlightUI();
+        }
+
+        document.addEventListener("DOMContentLoaded", restoreHighlights);
+
+        function filterTable() {
+            const input = document.getElementById("search-input");
+            const clearBtn = document.getElementById("clear-search");
+            const deadlineOnly = document.getElementById("deadline-only").checked;
+            const deadlinePill = document.getElementById("deadline-pill");
+            const query = input.value.trim().toLowerCase();
+
+            clearBtn.style.display = query.length > 0 ? "block" : "none";
+            deadlinePill.classList.toggle("active", deadlineOnly);
+
+            const rows = document.querySelectorAll("#jobs-table tbody tr.job-row");
+            let visible = 0;
+
+            rows.forEach(row => {
+                const text = row.dataset.search.toLowerCase();
+                const hasDeadline = row.dataset.hasDeadline === "true";
+
+                const matchesText = !query || text.includes(query);
+                const matchesDeadline = !deadlineOnly || hasDeadline;
+
+                if (matchesText && matchesDeadline) {
+                    row.style.display = "";
+                    visible++;
+                } else {
+                    row.style.display = "none";
+                }
+            });
+
+            document.getElementById("visible-count").textContent = visible;
+            document.getElementById("no-matches").style.display = visible === 0 ? "block" : "none";
+        }
+
+        function clearSearch() {
+            const input = document.getElementById("search-input");
+            input.value = "";
+            filterTable();
+            input.focus();
+        }
+
+        async function updateField(element, jobSid, field, newValue) {
+            const statusEl = document.getElementById("status-msg");
+            clearTimeout(statusTimeout);
+
+            statusEl.className = "visible saving";
+            statusEl.textContent = "Saving...";
+
+            try {
+                const response = await fetch("update", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ sid: jobSid, field: field, value: newValue })
+                });
+                const result = await response.json();
+
+                if (result.success) {
+                    if (field === "is_there_a_deadline") {
+                        element.classList.toggle("has-deadline", Boolean(newValue));
+                        const row = element.closest("tr");
+                        if (row) {
+                            row.dataset.hasDeadline = Boolean(newValue) ? "true" : "false";
+                            if (document.getElementById("deadline-only").checked) {
+                                filterTable();
+                            }
+                        }
+                    }
+
+                    statusEl.className = "visible success";
+                    statusEl.textContent = `Saved ${field} (SID ${jobSid})`;
+                    statusTimeout = setTimeout(() => {
+                        statusEl.classList.remove("visible");
+                    }, 2200);
+                } else {
+                    if (element.type === "checkbox") element.checked = !newValue;
+                    statusEl.className = "visible error-toast";
+                    statusEl.textContent = `Error: ${result.error}`;
+                }
+            } catch (err) {
+                if (element.type === "checkbox") element.checked = !newValue;
+                statusEl.className = "visible error-toast";
+                statusEl.textContent = "Network error saving update.";
+            }
+        }
+    </script>
+</body>
+</html>
