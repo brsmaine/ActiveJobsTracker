@@ -8,6 +8,7 @@ const pendingDeactivatedSids = new Set();
 const BOOL_COL_DEFS = [
     ["active", ""],
     ["drone", ""],
+    ["wetlands", ""],
     ["schedule_chris", "col-green"],
     ["res_dept", "col-blue"],
     ["field_work", "col-green"],
@@ -50,7 +51,7 @@ function updateLastSyncLabel() {
 
 function classifyDeadlineInput(inputEl) {
     const val = inputEl.value;
-    inputEl.classList.remove("has-deadline", "soon-deadline", "overdue-deadline");
+    inputEl.classList.remove("has-deadline", "soon-deadline", "overdue-deadline", "future-deadline");
     const tr = inputEl.closest("tr");
     if (tr) {
         tr.dataset.hasDeadline = val ? "1" : "0";
@@ -68,7 +69,9 @@ function classifyDeadlineInput(inputEl) {
     if (diffDays < 0) {
         inputEl.classList.add("overdue-deadline");
         if (tr) tr.dataset.isOverdue = "1";
-    } else if (diffDays <= 7) {
+    } else if (diffDays > 14) {
+        inputEl.classList.add("future-deadline");
+    } else {
         inputEl.classList.add("soon-deadline");
     }
 }

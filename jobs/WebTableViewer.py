@@ -89,7 +89,7 @@ SQL_QUERY = """
     SELECT
         sid, start_date, job_no, rev_no, client_name,
         owner, locus_addr, town,
-        is_there_a_deadline, active, drone, schedule_chris,
+        is_there_a_deadline, active, drone, wetlands, schedule_chris,
         res_dept, field_work, cad, res_dept_2, chris_2nd_visit,
         cad_changes, review_by_nick, back_to_cad_or_research,
         nicholas_review_2, prelim_to_client, response_client,
@@ -102,7 +102,7 @@ SQL_QUERY = """
 """
 
 BOOLEAN_FIELDS = {
-    "active", "drone", "schedule_chris", "res_dept", "field_work",
+    "active", "drone", "wetlands", "schedule_chris", "res_dept", "field_work",
     "cad", "res_dept_2", "chris_2nd_visit", "cad_changes",
     "review_by_nick", "back_to_cad_or_research", "nicholas_review_2",
     "prelim_to_client", "response_client", "remove_prelim",

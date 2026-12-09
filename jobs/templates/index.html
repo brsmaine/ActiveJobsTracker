@@ -58,6 +58,7 @@
                         <th data-tip-title="Target Deadline" data-tip="Client or regulatory due date. Highlighted amber within 7 days and red when overdue.">Deadline</th>
                         <th class="center" data-tip-title="Active Status" data-tip="Controls whether this job appears on the active tracker board.">Active</th>
                         <th class="center" data-tip-title="Drone Flight" data-tip="Aerial drone photogrammetry or orthomosaic flight required/completed.">Drone</th>
+                        <th class="center" data-tip-title="Wetlands Delineation" data-tip="Wetlands delineation, vernal pool assessment, or NRPA permitting required/completed.">Wetlands</th>
                         <th class="center col-green" data-tip-title="Schedule Chris" data-tip="Field crew scheduling assigned to Chris.">Sched Chris</th>
                         <th class="center col-blue" data-tip-title="Research Department" data-tip="Initial deed, plan, and municipal tax map research.">Res Dept</th>
                         <th class="center col-green" data-tip-title="Field Work" data-tip="On-site boundary, topographic, or stakeout field survey.">Field Work</th>
@@ -83,6 +84,7 @@
                     {% set bool_cols = [
                         ('active', ''),
                         ('drone', ''),
+                        ('wetlands', ''),
                         ('schedule_chris', 'col-green'),
                         ('res_dept', 'col-blue'),
                         ('field_work', 'col-green'),

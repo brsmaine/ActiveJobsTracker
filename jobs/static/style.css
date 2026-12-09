@@ -419,6 +419,11 @@ input[type="date"].soon-deadline {
     background-color: rgba(245, 158, 11, 0.14);
     color: #fde68a;
 }
+input[type="date"].future-deadline {
+    border-color: #22c55e;
+    background-color: rgba(34, 197, 94, 0.14);
+    color: #86efac;
+}
 input[type="date"].overdue-deadline {
     border-color: #ef4444;
     background-color: rgba(239, 68, 68, 0.18);
