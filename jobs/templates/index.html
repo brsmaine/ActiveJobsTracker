@@ -21,13 +21,20 @@
 
         * { box-sizing: border-box; }
 
+        html, body {
+            height: 100%;
+            overflow: hidden;
+        }
+
         body {
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             margin: 0;
-            padding: 1.25rem 1.5rem;
+            padding: 1.15rem 1.5rem;
             background-color: var(--bg-body);
             color: var(--text-primary);
             -webkit-font-smoothing: antialiased;
+            display: flex;
+            flex-direction: column;
         }
 
         .header-bar {
@@ -36,9 +43,10 @@
             justify-content: space-between;
             align-items: center;
             gap: 0.75rem;
-            margin-bottom: 1.1rem;
-            padding-bottom: 0.85rem;
+            margin-bottom: 1rem;
+            padding-bottom: 0.8rem;
             border-bottom: 1px solid var(--border-color);
+            flex-shrink: 0;
         }
 
         .title-group { display: flex; align-items: center; gap: 0.65rem; flex-shrink: 0; }
@@ -154,20 +162,43 @@
             border-color: rgba(239, 68, 68, 0.55);
         }
 
+        /* Fixed Floating Status Toast (Zero Layout Shift) */
         #status-msg {
-            font-size: 0.76rem;
+            position: fixed;
+            bottom: 1.15rem;
+            right: 1.5rem;
+            z-index: 1500;
+            pointer-events: none;
+            font-size: 0.78rem;
             font-weight: 500;
-            padding: 0.3rem 0.7rem;
+            padding: 0.42rem 0.85rem;
             border-radius: 9999px;
+            background-color: var(--bg-surface);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
             opacity: 0;
-            transition: opacity 0.2s ease;
+            transform: translateY(6px);
+            transition: opacity 0.18s ease, transform 0.18s ease;
             white-space: nowrap;
-            flex-shrink: 0;
         }
-        #status-msg.visible { opacity: 1; }
-        #status-msg.saving { background-color: rgba(148, 163, 184, 0.15); color: var(--text-secondary); }
-        #status-msg.success { background-color: rgba(16, 185, 129, 0.15); color: var(--success); border: 1px solid rgba(16, 185, 129, 0.3); }
-        #status-msg.error-toast { background-color: rgba(239, 68, 68, 0.15); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.3); }
+        #status-msg.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        #status-msg.saving {
+            background-color: #1e293b;
+            color: var(--text-secondary);
+            border: 1px solid #334155;
+        }
+        #status-msg.success {
+            background-color: #0d2b22;
+            color: #34d399;
+            border: 1px solid rgba(16, 185, 129, 0.45);
+        }
+        #status-msg.error-toast {
+            background-color: #2d1216;
+            color: #fca5a5;
+            border: 1px solid rgba(239, 68, 68, 0.5);
+        }
 
         @media (max-width: 1370px) {
             .header-bar, .controls-bar { flex-wrap: wrap; }
@@ -180,6 +211,7 @@
             border: 1px solid rgba(239, 68, 68, 0.35);
             border-radius: 8px;
             margin-bottom: 1rem;
+            flex-shrink: 0;
         }
 
         .table-wrapper {
@@ -187,7 +219,8 @@
             border: 1px solid var(--border-color);
             border-radius: 10px;
             overflow: auto;
-            max-height: calc(100vh - 125px);
+            flex: 1 1 auto;
+            min-height: 0;
             box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
         }
 
@@ -516,7 +549,6 @@
         </div>
 
         <div class="controls-bar">
-            <span id="status-msg"></span>
             <div class="search-wrapper">
                 <input type="text" id="search-input" placeholder="Search job, client, owner, town..." oninput="applyFilters()">
                 <button type="button" id="clear-search" onclick="clearSearch()" title="Clear search">&times;</button>
@@ -533,6 +565,9 @@
             </div>
         </div>
     </div>
+
+    <!-- Floating Status Toast (Out of Document Flow) -->
+    <span id="status-msg" role="status" aria-live="polite"></span>
 
     {% if error %}
         <div class="error">
