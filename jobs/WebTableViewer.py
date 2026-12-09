@@ -1,9 +1,11 @@
-import json
 import os
-from cryptography.fernet import Fernet
+import json
+from contextlib import contextmanager
 from flask import Flask, render_template, request, jsonify
 import psycopg2
 from psycopg2.extras import RealDictCursor
+from psycopg2.pool import SimpleConnectionPool
+from cryptography.fernet import Fernet
 from waitress import serve
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
@@ -16,29 +18,72 @@ app = Flask(__name__, template_folder=TEMPLATE_DIR)
 
 def load_db_config():
     if not os.path.exists(KEY_PATH):
-        raise FileNotFoundError(f"Missing encryption key file: {KEY_PATH}. Run encrypt_config.py first.")
+        raise FileNotFoundError(
+            f"Encryption key not found at {KEY_PATH}. Run encrypt_config.py first."
+        )
     if not os.path.exists(CONFIG_PATH):
-        raise FileNotFoundError(f"Missing configuration file: {CONFIG_PATH}. Run encrypt_config.py first.")
+        raise FileNotFoundError(
+            f"Configuration file not found at {CONFIG_PATH}. Run encrypt_config.py first."
+        )
 
-    with open(KEY_PATH, "rb") as kf:
-        key = kf.read().strip()
+    with open(KEY_PATH, "rb") as key_file:
+        key = key_file.read().strip()
 
-    with open(CONFIG_PATH, "r", encoding="utf-8") as cf:
-        cfg = json.load(cf)
+    with open(CONFIG_PATH, "r", encoding="utf-8") as cfg_file:
+        cfg = json.load(cfg_file)
 
-    cipher = Fernet(key)
-    decrypted_password = cipher.decrypt(cfg["encrypted_password"].encode("utf-8")).decode("utf-8")
+    fernet = Fernet(key)
+    decrypted_password = fernet.decrypt(cfg["encrypted_password"].encode("utf-8")).decode("utf-8")
 
     return {
         "host": cfg["host"],
-        "port": str(cfg["port"]),
+        "port": str(cfg.get("port", "5432")),
         "database": cfg["database"],
         "user": cfg["user"],
-        "password": decrypted_password
+        "password": decrypted_password,
     }
 
 
 DB_CONFIG = load_db_config()
+db_pool = SimpleConnectionPool(minconn=1, maxconn=10, **DB_CONFIG)
+
+
+@contextmanager
+def get_db_conn():
+    conn = db_pool.getconn()
+    try:
+        yield conn
+    finally:
+        db_pool.putconn(conn)
+
+
+def check_has_last_modified():
+    try:
+        with get_db_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT 1
+                    FROM information_schema.columns
+                    WHERE table_name = 'brs_jobs'
+                      AND column_name = 'last_modified';
+                    """
+                )
+                return cur.fetchone() is not None
+    except Exception:
+        return False
+
+
+HAS_LAST_MODIFIED = check_has_last_modified()
+
+
+def get_env_context():
+    db_name = DB_CONFIG.get("database", "UNKNOWN")
+    upper_db = db_name.upper()
+    if "PRD" in upper_db or "PROD" in upper_db:
+        return {"db_name": db_name, "env_label": "PRD", "env_class": "prd-badge"}
+    return {"db_name": db_name, "env_label": "DEV", "env_class": "dev-badge"}
+
 
 SQL_QUERY = """
     SELECT
@@ -69,20 +114,37 @@ TEXT_FIELDS = {"owner"}
 ALLOWED_UPDATE_FIELDS = BOOLEAN_FIELDS | DATE_FIELDS | TEXT_FIELDS | {"highlighted_col"}
 
 
+def serialize_row(row):
+    out = dict(row)
+    for field in DATE_FIELDS:
+        val = out.get(field)
+        out[field] = val.strftime("%Y-%m-%d") if val else ""
+    return out
+
+
 @app.route("/")
 def index():
-    conn = None
+    env_ctx = get_env_context()
     try:
-        conn = psycopg2.connect(**DB_CONFIG)
-        with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            cur.execute(SQL_QUERY)
-            rows = cur.fetchall()
-            return render_template("index.html", rows=rows, error=None)
+        with get_db_conn() as conn:
+            with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                cur.execute(SQL_QUERY)
+                rows = cur.fetchall()
+                return render_template("index.html", rows=rows, error=None, **env_ctx)
     except Exception as e:
-        return render_template("index.html", rows=[], error=str(e))
-    finally:
-        if conn:
-            conn.close()
+        return render_template("index.html", rows=[], error=str(e), **env_ctx)
+
+
+@app.route("/api/jobs", methods=["GET"])
+def api_jobs():
+    try:
+        with get_db_conn() as conn:
+            with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                cur.execute(SQL_QUERY)
+                rows = [serialize_row(r) for r in cur.fetchall()]
+                return jsonify({"success": True, "rows": rows})
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
 
 
 @app.route("/update", methods=["POST"])
@@ -110,20 +172,27 @@ def update_job():
             return jsonify({"success": False, "error": "Invalid highlight column"}), 400
         db_value = value
 
-    conn = None
     try:
-        conn = psycopg2.connect(**DB_CONFIG)
-        with conn.cursor() as cur:
-            cur.execute(f"UPDATE brs_jobs SET {field} = %s WHERE sid = %s;", (db_value, row_sid))
-            conn.commit()
-        return jsonify({"success": True})
+        with get_db_conn() as conn:
+            try:
+                with conn.cursor() as cur:
+                    if HAS_LAST_MODIFIED:
+                        cur.execute(
+                            f"UPDATE brs_jobs SET {field} = %s, last_modified = NOW() WHERE sid = %s;",
+                            (db_value, row_sid),
+                        )
+                    else:
+                        cur.execute(
+                            f"UPDATE brs_jobs SET {field} = %s WHERE sid = %s;",
+                            (db_value, row_sid),
+                        )
+                    conn.commit()
+                return jsonify({"success": True})
+            except Exception as e:
+                conn.rollback()
+                return jsonify({"success": False, "error": str(e)}), 500
     except Exception as e:
-        if conn:
-            conn.rollback()
         return jsonify({"success": False, "error": str(e)}), 500
-    finally:
-        if conn:
-            conn.close()
 
 
 if __name__ == "__main__":
