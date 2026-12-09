@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>BRS Jobs Workflow (DEV)</title>
+    <title>BRS Jobs Workflow ({{ env_label }})</title>
     <style>
         :root {
             --bg-body: #090d16;
@@ -32,18 +32,23 @@
 
         .header-bar {
             display: flex;
-            flex-wrap: wrap;
+            flex-wrap: nowrap;
             justify-content: space-between;
             align-items: center;
-            gap: 1rem;
+            gap: 0.75rem;
             margin-bottom: 1.25rem;
             padding-bottom: 0.9rem;
             border-bottom: 1px solid var(--border-color);
         }
 
-        .title-group { display: flex; align-items: center; gap: 0.75rem; }
-        .title-group h2 { margin: 0; font-size: 1.4rem; font-weight: 600; letter-spacing: -0.02em; }
-        .title-group p { margin: 0.2rem 0 0 0; font-size: 0.85rem; color: var(--text-secondary); }
+        .title-group {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            flex-shrink: 0;
+        }
+        .title-group h2 { margin: 0; font-size: 1.4rem; font-weight: 600; letter-spacing: -0.02em; white-space: nowrap; }
+        .title-group p { margin: 0.2rem 0 0 0; font-size: 0.85rem; color: var(--text-secondary); white-space: nowrap; }
 
         .dev-badge {
             background-color: rgba(245, 158, 11, 0.18);
@@ -57,22 +62,50 @@
             text-transform: uppercase;
         }
 
-        .controls-bar {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 0.65rem;
+        .prd-badge {
+            background-color: rgba(16, 185, 129, 0.18);
+            color: #34d399;
+            border: 1px solid rgba(16, 185, 129, 0.45);
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 0.2rem 0.55rem;
+            border-radius: 6px;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
         }
 
-        .search-wrapper { position: relative; display: flex; align-items: center; }
+        .controls-bar {
+            display: flex;
+            flex-wrap: nowrap;
+            align-items: center;
+            gap: 0.5rem;
+            flex-shrink: 1;
+            min-width: 0;
+        }
+
+        .sync-group {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            margin-left: 0.25rem;
+            flex-shrink: 0;
+        }
+
+        .sync-label {
+            font-size: 0.78rem;
+            color: var(--text-secondary);
+            white-space: nowrap;
+        }
+
+        .search-wrapper { position: relative; display: flex; align-items: center; flex-shrink: 1; min-width: 170px; }
         #search-input {
             background-color: var(--bg-surface);
             color: var(--text-primary);
             border: 1px solid #334155;
             border-radius: 8px;
-            padding: 0.45rem 2rem 0.45rem 0.8rem;
-            font-size: 0.875rem;
-            width: 260px;
+            padding: 0.42rem 1.85rem 0.42rem 0.75rem;
+            font-size: 0.85rem;
+            width: 225px;
             transition: border-color 0.15s ease;
         }
         #search-input:focus { outline: none; border-color: var(--accent); }
@@ -88,36 +121,56 @@
             display: none;
         }
 
-        .filter-btn {
+        .filter-btn, .owner-select {
             background-color: var(--bg-surface);
             color: var(--text-secondary);
             border: 1px solid #334155;
             border-radius: 8px;
-            padding: 0.45rem 0.85rem;
-            font-size: 0.85rem;
+            padding: 0.42rem 0.75rem;
+            font-size: 0.83rem;
             font-weight: 500;
             cursor: pointer;
             transition: all 0.15s ease;
+            white-space: nowrap;
+            flex-shrink: 0;
         }
-        .filter-btn:hover { border-color: var(--accent-hover); color: var(--text-primary); }
+        .owner-select {
+            color: var(--text-primary);
+            font-family: inherit;
+            max-width: 155px;
+        }
+        .filter-btn:hover, .owner-select:hover { border-color: var(--accent-hover); color: var(--text-primary); }
+        .owner-select:focus { outline: none; border-color: var(--accent); }
         .filter-btn.active {
             background-color: rgba(245, 158, 11, 0.18);
             color: #fbbf24;
             border-color: rgba(245, 158, 11, 0.5);
         }
+        .filter-btn.overdue-active {
+            background-color: rgba(239, 68, 68, 0.18);
+            color: #f87171;
+            border-color: rgba(239, 68, 68, 0.55);
+        }
 
         #status-msg {
-            font-size: 0.82rem;
+            font-size: 0.8rem;
             font-weight: 500;
-            padding: 0.38rem 0.85rem;
+            padding: 0.35rem 0.75rem;
             border-radius: 9999px;
             opacity: 0;
+            pointer-events: none;
             transition: opacity 0.2s ease;
+            white-space: nowrap;
         }
         #status-msg.visible { opacity: 1; }
         #status-msg.saving { background-color: rgba(148, 163, 184, 0.15); color: var(--text-secondary); }
         #status-msg.success { background-color: rgba(16, 185, 129, 0.15); color: var(--success); border: 1px solid rgba(16, 185, 129, 0.3); }
         #status-msg.error-toast { background-color: rgba(239, 68, 68, 0.15); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.3); }
+
+        @media (max-width: 1320px) {
+            .header-bar { flex-wrap: wrap; }
+            .controls-bar { flex-wrap: wrap; }
+        }
 
         .error {
             background-color: rgba(239, 68, 68, 0.12);
@@ -163,25 +216,29 @@
         th.sortable {
             cursor: pointer;
             user-select: none;
+            transition: filter 0.15s ease, color 0.15s ease;
         }
         th.sortable:hover {
             filter: brightness(1.18);
+            color: var(--text-primary);
         }
         th.sortable.sort-asc::after {
-            content: " ▲";
-            font-size: 0.75em;
-            opacity: 0.85;
+            content: " \25B2";
+            font-size: 0.72em;
+            opacity: 0.9;
         }
         th.sortable.sort-desc::after {
-            content: " ▼";
-            font-size: 0.75em;
-            opacity: 0.85;
+            content: " \25BC";
+            font-size: 0.72em;
+            opacity: 0.9;
         }
 
         th.sticky-col-1, td.sticky-col-1 { position: sticky; left: 0; z-index: 1; background-color: var(--bg-surface); }
         th.sticky-col-2, td.sticky-col-2 { position: sticky; left: 95px; z-index: 1; background-color: var(--bg-surface); border-right: 2px solid #334155; }
         th.sticky-col-1, th.sticky-col-2 { background-color: var(--bg-header); z-index: 3; }
 
+        tbody tr { transition: opacity 0.25s ease; }
+        tbody tr.row-removing { opacity: 0; pointer-events: none; }
         tbody tr:hover td { background-color: var(--bg-row-hover); }
         th.center, td.center { text-align: center; }
 
@@ -293,100 +350,130 @@
             cursor: pointer;
         }
         input[type="date"]:focus { outline: none; border-color: var(--accent); }
-        input[type="date"].has-deadline { border-color: rgba(245, 158, 11, 0.65); color: #fcd34d; }
+        input[type="date"].has-deadline { border-color: rgba(59, 130, 246, 0.55); color: #93c5fd; }
+        input[type="date"].soon-deadline {
+            border-color: rgba(245, 158, 11, 0.75);
+            background-color: rgba(245, 158, 11, 0.12);
+            color: #fcd34d;
+        }
+        input[type="date"].overdue-deadline {
+            border-color: rgba(239, 68, 68, 0.8);
+            background-color: rgba(239, 68, 68, 0.15);
+            color: #fca5a5;
+            font-weight: 600;
+        }
 
         /* Dark-Mode Confirmation Modal */
         .modal-backdrop {
             position: fixed;
             inset: 0;
             background-color: rgba(3, 7, 18, 0.78);
-            backdrop-filter: blur(3px);
+            backdrop-filter: blur(2px);
             display: none;
             align-items: center;
             justify-content: center;
             z-index: 1000;
             padding: 1rem;
         }
-        .modal-backdrop.open {
-            display: flex;
-        }
+        .modal-backdrop.open { display: flex; }
+
         .modal-card {
             background-color: var(--bg-surface);
             border: 1px solid #334155;
             border-radius: 12px;
             width: 100%;
             max-width: 420px;
-            padding: 1.35rem 1.5rem;
-            box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.75);
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.65);
+            overflow: hidden;
+            animation: modalFadeIn 0.14s ease-out;
         }
+
+        @keyframes modalFadeIn {
+            from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
         .modal-header {
+            background-color: var(--bg-header);
+            padding: 0.9rem 1.2rem;
+            border-bottom: 1px solid var(--border-color);
             display: flex;
             align-items: center;
-            gap: 0.65rem;
-            margin-bottom: 0.75rem;
+            gap: 0.6rem;
         }
-        .modal-icon {
-            width: 30px;
-            height: 30px;
-            border-radius: 8px;
-            background-color: rgba(245, 158, 11, 0.16);
-            border: 1px solid rgba(245, 158, 11, 0.45);
-            color: #fbbf24;
+
+        .modal-warning-icon {
             display: inline-flex;
             align-items: center;
             justify-content: center;
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            background-color: rgba(245, 158, 11, 0.18);
+            color: #fbbf24;
+            border: 1px solid rgba(245, 158, 11, 0.45);
             font-weight: 700;
-            font-size: 0.95rem;
+            font-size: 0.85rem;
             flex-shrink: 0;
         }
+
         .modal-header h3 {
             margin: 0;
-            font-size: 1.05rem;
+            font-size: 1rem;
             font-weight: 600;
             color: var(--text-primary);
         }
+
         .modal-body {
-            margin: 0 0 1.25rem 0;
-            font-size: 0.88rem;
-            line-height: 1.5;
+            padding: 1.15rem 1.2rem;
             color: var(--text-secondary);
+            font-size: 0.9rem;
+            line-height: 1.5;
         }
-        .modal-body strong {
+
+        .modal-job-tag {
             color: #93c5fd;
-            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-weight: 600;
         }
+
         .modal-actions {
+            padding: 0.85rem 1.2rem;
+            background-color: rgba(15, 23, 42, 0.65);
+            border-top: 1px solid var(--border-color);
             display: flex;
             justify-content: flex-end;
-            gap: 0.6rem;
+            gap: 0.65rem;
         }
+
         .modal-btn {
-            border-radius: 8px;
-            padding: 0.48rem 0.95rem;
+            border-radius: 7px;
+            padding: 0.45rem 0.95rem;
             font-family: inherit;
             font-size: 0.85rem;
             font-weight: 500;
             cursor: pointer;
             transition: all 0.15s ease;
         }
+
         .modal-btn-cancel {
             background-color: var(--bg-header);
             color: var(--text-primary);
             border: 1px solid #334155;
         }
         .modal-btn-cancel:hover {
-            border-color: var(--accent-hover);
-            background-color: #263348;
+            border-color: #64748b;
+            background-color: #263449;
         }
+
         .modal-btn-confirm {
             background-color: rgba(239, 68, 68, 0.2);
             color: #fca5a5;
-            border: 1px solid rgba(239, 68, 68, 0.5);
+            border: 1px solid rgba(239, 68, 68, 0.55);
         }
         .modal-btn-confirm:hover {
-            background-color: var(--danger);
+            background-color: rgba(239, 68, 68, 0.35);
             color: #ffffff;
-            border-color: var(--danger);
+            border-color: #ef4444;
         }
     </style>
 </head>
@@ -396,18 +483,27 @@
             <div>
                 <div style="display: flex; align-items: center; gap: 0.65rem;">
                     <h2>Active BRS Jobs</h2>
-                    <span class="dev-badge">DEV</span>
+                    <span class="{{ env_class }}">{{ env_label }}</span>
                 </div>
-                <p id="row-counter">Showing {{ rows|length }} of {{ rows|length }} active jobs &bull; BRS_GIS_DEV</p>
+                <p id="row-counter">Showing {{ rows|length }} of {{ rows|length }} active jobs &bull; {{ db_name }}</p>
             </div>
         </div>
 
         <div class="controls-bar">
             <span id="status-msg"></span>
-            <button type="button" id="deadline-filter-btn" class="filter-btn" onclick="toggleDeadlineFilter()">Deadlines Only</button>
             <div class="search-wrapper">
                 <input type="text" id="search-input" placeholder="Search job, client, owner, town..." oninput="applyFilters()">
                 <button type="button" id="clear-search" onclick="clearSearch()" title="Clear search">&times;</button>
+            </div>
+            <select id="owner-filter" class="owner-select" onchange="applyFilters()" title="Filter by Owner">
+                <option value="">All Owners</option>
+            </select>
+            <button type="button" id="deadline-filter-btn" class="filter-btn" onclick="toggleDeadlineFilter()">Deadlines Only</button>
+            <button type="button" id="overdue-filter-btn" class="filter-btn" onclick="toggleOverdueFilter()">Overdue Only</button>
+            <button type="button" id="export-csv-btn" class="filter-btn" onclick="exportVisibleToCSV()">Export CSV</button>
+            <div class="sync-group">
+                <span id="last-sync" class="sync-label"></span>
+                <button type="button" id="refresh-btn" class="filter-btn" onclick="syncJobs(true)" title="Sync latest changes from database">Refresh</button>
             </div>
         </div>
     </div>
@@ -478,11 +574,14 @@
                     {% for row in rows %}
                         <tr data-sid="{{ row['sid'] }}"
                             data-search="{{ (row['job_no'] or '') ~ ' ' ~ (row['client_name'] or '') ~ ' ' ~ (row['rev_no'] or '') ~ ' ' ~ (row['owner'] or '') ~ ' ' ~ (row['locus_addr'] or '') ~ ' ' ~ (row['town'] or '') }}"
-                            data-has-deadline="{{ '1' if row['is_there_a_deadline'] else '0' }}">
+                            data-owner="{{ (row['owner'] or '')|trim }}"
+                            data-has-deadline="{{ '1' if row['is_there_a_deadline'] else '0' }}"
+                            data-is-overdue="0">
                             <td class="mono job-col sticky-col-1">{{ row['job_no'] if row['job_no'] is not none else '' }}</td>
                             <td class="client-col sticky-col-2" title="{{ row['client_name'] or '' }}">{{ row['client_name'] if row['client_name'] is not none else '' }}</td>
                             <td>
                                 <input type="date"
+                                       data-field="start_date"
                                        value="{{ row['start_date'].strftime('%Y-%m-%d') if row['start_date'] else '' }}"
                                        onchange="updateField(this, {{ row['sid'] }}, 'start_date', this.value)">
                             </td>
@@ -490,6 +589,7 @@
                             <td>
                                 <input type="text"
                                        class="owner-input"
+                                       data-field="owner"
                                        value="{{ row['owner'] if row['owner'] is not none else '' }}"
                                        data-original="{{ row['owner'] if row['owner'] is not none else '' }}"
                                        placeholder="Enter owner..."
@@ -500,6 +600,7 @@
                             <td>{{ row['town'] if row['town'] is not none else '' }}</td>
                             <td>
                                 <input type="date"
+                                       data-field="is_there_a_deadline"
                                        class="{% if row['is_there_a_deadline'] %}has-deadline{% endif %}"
                                        value="{{ row['is_there_a_deadline'].strftime('%Y-%m-%d') if row['is_there_a_deadline'] else '' }}"
                                        onchange="updateDeadline(this, {{ row['sid'] }}, this.value)">
@@ -510,6 +611,7 @@
                                     data-col="{{ col }}"
                                     onclick="handleCellClick(event, this, {{ row['sid'] }}, '{{ col }}')">
                                     <input type="checkbox"
+                                           data-field="{{ col }}"
                                            {% if row[col] %}checked{% endif %}
                                            onchange="updateField(this, {{ row['sid'] }}, '{{ col }}', this.checked)">
                                 </td>
@@ -517,6 +619,7 @@
 
                             <td>
                                 <input type="date"
+                                       data-field="date_file_closed"
                                        value="{{ row['date_file_closed'].strftime('%Y-%m-%d') if row['date_file_closed'] else '' }}"
                                        onchange="updateField(this, {{ row['sid'] }}, 'date_file_closed', this.value)">
                             </td>
@@ -529,19 +632,18 @@
         <p>No active jobs found.</p>
     {% endif %}
 
-    <!-- Dark-Mode Confirmation Modal for Deactivating a Job -->
-    <div id="confirm-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+    <div id="confirm-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title">
         <div class="modal-card">
             <div class="modal-header">
-                <span class="modal-icon">!</span>
-                <h3 id="confirm-modal-title">Remove From Active Tracker?</h3>
+                <span class="modal-warning-icon">!</span>
+                <h3 id="modal-title">Remove Job from Active Tracker?</h3>
             </div>
-            <p class="modal-body" id="confirm-modal-text">
-                Unchecking <strong>Active</strong> will remove this job from the active tracker. Are you sure you want to continue?
-            </p>
+            <div class="modal-body">
+                Unchecking <strong>Active</strong> for <span id="modal-job-label" class="modal-job-tag">this job</span> will remove it from the active jobs tracker. Are you sure you want to continue?
+            </div>
             <div class="modal-actions">
-                <button type="button" id="confirm-cancel-btn" class="modal-btn modal-btn-cancel">Cancel</button>
-                <button type="button" id="confirm-proceed-btn" class="modal-btn modal-btn-confirm">Deactivate Job</button>
+                <button type="button" id="modal-cancel-btn" class="modal-btn modal-btn-cancel">Cancel</button>
+                <button type="button" id="modal-confirm-btn" class="modal-btn modal-btn-confirm">Deactivate Job</button>
             </div>
         </div>
     </div>
@@ -549,8 +651,33 @@
     <script>
         let statusTimeout;
         let deadlinesOnly = false;
-        let pendingDeactivation = null;
-        const totalRows = {{ rows|length }};
+        let overdueOnly = false;
+        let pendingConfirmAction = null;
+        let pendingCancelAction = null;
+        let isSyncing = false;
+        const activeDbName = {{ db_name | tojson }};
+        const BOOL_COL_DEFS = [
+            ['active', ''],
+            ['drone', ''],
+            ['schedule_chris', 'col-green'],
+            ['res_dept', 'col-blue'],
+            ['field_work', 'col-green'],
+            ['cad', 'col-pink'],
+            ['res_dept_2', 'col-blue'],
+            ['chris_2nd_visit', 'col-green'],
+            ['cad_changes', 'col-pink'],
+            ['review_by_nick', 'col-orange'],
+            ['back_to_cad_or_research', ''],
+            ['nicholas_review_2', 'col-orange'],
+            ['prelim_to_client', ''],
+            ['response_client', ''],
+            ['remove_prelim', ''],
+            ['invoicing', 'col-yellow'],
+            ['finalize_plan', ''],
+            ['close_case_gis', ''],
+            ['three_copies', ''],
+            ['file_w_registry', '']
+        ];
 
         function showStatus(type, msg) {
             const statusEl = document.getElementById("status-msg");
@@ -564,28 +691,129 @@
             }
         }
 
-        function openDeactivateModal(element, rowSid, jobLabel) {
-            pendingDeactivation = { element, rowSid };
-            const modal = document.getElementById("confirm-modal");
-            const textEl = document.getElementById("confirm-modal-text");
-            textEl.innerHTML = `Unchecking <strong>Active</strong> for ${jobLabel} will remove the job from the active tracker. Are you sure you want to continue?`;
-            modal.classList.add("open");
-            document.getElementById("confirm-cancel-btn").focus();
+        function updateSyncTimestamp() {
+            const el = document.getElementById("last-sync");
+            if (!el) return;
+            const now = new Date();
+            el.textContent = "Updated " + now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
         }
 
-        function closeDeactivateModal(confirmed) {
+        function getTodayISO() {
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, "0");
+            const d = String(now.getDate()).padStart(2, "0");
+            return `${y}-${m}-${d}`;
+        }
+
+        function getPlusDaysISO(days) {
+            const dt = new Date();
+            dt.setDate(dt.getDate() + days);
+            const y = dt.getFullYear();
+            const m = String(dt.getMonth() + 1).padStart(2, "0");
+            const d = String(dt.getDate()).padStart(2, "0");
+            return `${y}-${m}-${d}`;
+        }
+
+        function evaluateDeadlineState(inputEl) {
+            if (!inputEl) return;
+            const val = inputEl.value.trim();
+            const tr = inputEl.closest("tr");
+            inputEl.classList.remove("has-deadline", "soon-deadline", "overdue-deadline");
+
+            if (!val) {
+                if (tr) {
+                    tr.dataset.hasDeadline = "0";
+                    tr.dataset.isOverdue = "0";
+                }
+                return;
+            }
+
+            const today = getTodayISO();
+            const soonCutoff = getPlusDaysISO(7);
+            if (tr) tr.dataset.hasDeadline = "1";
+
+            if (val < today) {
+                inputEl.classList.add("overdue-deadline");
+                if (tr) tr.dataset.isOverdue = "1";
+            } else if (val <= soonCutoff) {
+                inputEl.classList.add("soon-deadline");
+                if (tr) tr.dataset.isOverdue = "0";
+            } else {
+                inputEl.classList.add("has-deadline");
+                if (tr) tr.dataset.isOverdue = "0";
+            }
+        }
+
+        function evaluateAllDeadlines() {
+            document.querySelectorAll('#jobs-table input[data-field="is_there_a_deadline"]').forEach(evaluateDeadlineState);
+        }
+
+        function refreshOwnerDropdown() {
+            const select = document.getElementById("owner-filter");
+            if (!select) return;
+            const currentVal = select.value;
+            const owners = new Set();
+
+            document.querySelectorAll("#jobs-table tbody tr").forEach(tr => {
+                const owner = (tr.dataset.owner || "").trim();
+                if (owner) owners.add(owner);
+            });
+
+            const sortedOwners = Array.from(owners).sort((a, b) =>
+                a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" })
+            );
+
+            select.innerHTML = '<option value="">All Owners</option>';
+            sortedOwners.forEach(owner => {
+                const opt = document.createElement("option");
+                opt.value = owner;
+                opt.textContent = owner;
+                select.appendChild(opt);
+            });
+
+            if (currentVal && owners.has(currentVal)) {
+                select.value = currentVal;
+            } else {
+                select.value = "";
+            }
+        }
+
+        function openConfirmModal(jobLabel, onConfirm, onCancel) {
+            const modal = document.getElementById("confirm-modal");
+            const labelEl = document.getElementById("modal-job-label");
+            labelEl.textContent = jobLabel;
+            pendingConfirmAction = onConfirm;
+            pendingCancelAction = onCancel;
+            modal.classList.add("open");
+            document.getElementById("modal-confirm-btn").focus();
+        }
+
+        function closeConfirmModal(confirmed) {
             const modal = document.getElementById("confirm-modal");
             modal.classList.remove("open");
-            if (!pendingDeactivation) return;
+            const confirmFn = pendingConfirmAction;
+            const cancelFn = pendingCancelAction;
+            pendingConfirmAction = null;
+            pendingCancelAction = null;
 
-            const { element, rowSid } = pendingDeactivation;
-            pendingDeactivation = null;
-
-            if (confirmed) {
-                commitFieldUpdate(element, rowSid, "active", false);
-            } else {
-                element.checked = true;
+            if (confirmed && typeof confirmFn === "function") {
+                confirmFn();
+            } else if (!confirmed && typeof cancelFn === "function") {
+                cancelFn();
             }
+        }
+
+        function rebuildRowSearchText(tr) {
+            if (!tr) return;
+            const jobNo = tr.children[0]?.textContent.trim() || "";
+            const client = tr.children[1]?.textContent.trim() || "";
+            const rev = tr.children[3]?.textContent.trim() || "";
+            const owner = tr.querySelector('input[data-field="owner"]')?.value.trim() || "";
+            const locus = tr.children[5]?.textContent.trim() || "";
+            const town = tr.children[6]?.textContent.trim() || "";
+            tr.dataset.owner = owner;
+            tr.dataset.search = `${jobNo} ${client} ${rev} ${owner} ${locus} ${town}`;
         }
 
         async function saveOwner(inputEl, rowSid) {
@@ -606,10 +834,9 @@
 
                 if (result.success) {
                     inputEl.dataset.original = newValue;
-                    if (tr) {
-                        const base = tr.dataset.search.replace(originalValue, newValue);
-                        tr.dataset.search = base;
-                    }
+                    rebuildRowSearchText(tr);
+                    refreshOwnerDropdown();
+                    applyFilters();
                     showStatus("success", `Saved owner (SID ${rowSid})`);
                 } else {
                     inputEl.value = originalValue;
@@ -628,7 +855,6 @@
             const wasHighlighted = cell.classList.contains("highlighted");
             const prevHighlightedCell = tr.querySelector("td.check-cell.highlighted");
 
-            // Enforce single highlighted cell per row in UI immediately
             tr.querySelectorAll("td.check-cell.highlighted").forEach(c => c.classList.remove("highlighted"));
             const newColValue = wasHighlighted ? null : colName;
             if (!wasHighlighted) {
@@ -655,26 +881,12 @@
         }
 
         async function updateDeadline(inputEl, rowSid, newValue) {
-            inputEl.classList.toggle("has-deadline", Boolean(newValue));
-            const tr = inputEl.closest("tr");
-            if (tr) tr.dataset.hasDeadline = newValue ? "1" : "0";
+            evaluateDeadlineState(inputEl);
             applyFilters();
             await updateField(inputEl, rowSid, "is_there_a_deadline", newValue);
         }
 
-        async function updateField(element, rowSid, field, newValue) {
-            if (field === "active" && !newValue) {
-                const tr = element.closest("tr");
-                const jobNo = tr ? tr.querySelector(".job-col")?.textContent.trim() : "";
-                const jobLabel = jobNo ? `job <strong>${jobNo}</strong>` : `SID <strong>${rowSid}</strong>`;
-                openDeactivateModal(element, rowSid, jobLabel);
-                return;
-            }
-
-            await commitFieldUpdate(element, rowSid, field, newValue);
-        }
-
-        async function commitFieldUpdate(element, rowSid, field, newValue) {
+        async function executeFieldUpdate(element, rowSid, field, newValue) {
             showStatus("saving", "Saving...");
 
             try {
@@ -687,6 +899,17 @@
 
                 if (result.success) {
                     showStatus("success", `Saved ${field} (SID ${rowSid})`);
+                    if (field === "active" && !newValue) {
+                        const tr = element.closest("tr");
+                        if (tr) {
+                            tr.classList.add("row-removing");
+                            setTimeout(() => {
+                                tr.remove();
+                                refreshOwnerDropdown();
+                                applyFilters();
+                            }, 250);
+                        }
+                    }
                 } else {
                     if (element.type === "checkbox") element.checked = !newValue;
                     showStatus("error-toast", `Error: ${result.error}`);
@@ -697,9 +920,32 @@
             }
         }
 
+        async function updateField(element, rowSid, field, newValue) {
+            if (field === "active" && !newValue) {
+                const tr = element.closest("tr");
+                const jobNo = tr ? tr.querySelector(".job-col")?.textContent.trim() : "";
+                const jobLabel = jobNo ? `Job ${jobNo}` : `SID ${rowSid}`;
+
+                openConfirmModal(
+                    jobLabel,
+                    () => executeFieldUpdate(element, rowSid, field, newValue),
+                    () => { element.checked = true; }
+                );
+                return;
+            }
+
+            await executeFieldUpdate(element, rowSid, field, newValue);
+        }
+
         function toggleDeadlineFilter() {
             deadlinesOnly = !deadlinesOnly;
             document.getElementById("deadline-filter-btn").classList.toggle("active", deadlinesOnly);
+            applyFilters();
+        }
+
+        function toggleOverdueFilter() {
+            overdueOnly = !overdueOnly;
+            document.getElementById("overdue-filter-btn").classList.toggle("overdue-active", overdueOnly);
             applyFilters();
         }
 
@@ -713,19 +959,28 @@
         function applyFilters() {
             const input = document.getElementById("search-input");
             const clearBtn = document.getElementById("clear-search");
-            const query = input.value.trim().toLowerCase();
-            clearBtn.style.display = query ? "block" : "none";
+            const ownerSelect = document.getElementById("owner-filter");
+            const query = input ? input.value.trim().toLowerCase() : "";
+            const selectedOwner = ownerSelect ? ownerSelect.value : "";
+
+            if (clearBtn) clearBtn.style.display = query ? "block" : "none";
 
             const rows = document.querySelectorAll("#jobs-table tbody tr");
+            const totalCurrentRows = rows.length;
             let visibleCount = 0;
 
             rows.forEach(row => {
                 const searchText = (row.dataset.search || "").toLowerCase();
+                const rowOwner = (row.dataset.owner || "").trim();
                 const hasDeadline = row.dataset.hasDeadline === "1";
-                const matchesSearch = !query || searchText.includes(query);
-                const matchesDeadline = !deadlinesOnly || hasDeadline;
+                const isOverdue = row.dataset.isOverdue === "1";
 
-                if (matchesSearch && matchesDeadline) {
+                const matchesSearch = !query || searchText.includes(query);
+                const matchesOwner = !selectedOwner || rowOwner === selectedOwner;
+                const matchesDeadline = !deadlinesOnly || hasDeadline;
+                const matchesOverdue = !overdueOnly || isOverdue;
+
+                if (matchesSearch && matchesOwner && matchesDeadline && matchesOverdue) {
                     row.style.display = "";
                     visibleCount++;
                 } else {
@@ -735,8 +990,238 @@
 
             const counter = document.getElementById("row-counter");
             if (counter) {
-                counter.innerHTML = `Showing ${visibleCount} of ${totalRows} active jobs &bull; BRS_GIS_DEV`;
+                counter.innerHTML = `Showing ${visibleCount} of ${totalCurrentRows} active jobs &bull; ${activeDbName}`;
             }
+        }
+
+        function buildRowElement(job) {
+            const tr = document.createElement("tr");
+            tr.dataset.sid = String(job.sid);
+            tr.dataset.owner = (job.owner || "").trim();
+            tr.dataset.hasDeadline = job.is_there_a_deadline ? "1" : "0";
+            tr.dataset.isOverdue = "0";
+
+            const jobCell = document.createElement("td");
+            jobCell.className = "mono job-col sticky-col-1";
+            jobCell.textContent = job.job_no || "";
+            tr.appendChild(jobCell);
+
+            const clientCell = document.createElement("td");
+            clientCell.className = "client-col sticky-col-2";
+            clientCell.title = job.client_name || "";
+            clientCell.textContent = job.client_name || "";
+            tr.appendChild(clientCell);
+
+            const startCell = document.createElement("td");
+            const startInput = document.createElement("input");
+            startInput.type = "date";
+            startInput.dataset.field = "start_date";
+            startInput.value = job.start_date || "";
+            startInput.onchange = () => updateField(startInput, job.sid, "start_date", startInput.value);
+            startCell.appendChild(startInput);
+            tr.appendChild(startCell);
+
+            const revCell = document.createElement("td");
+            revCell.className = "mono";
+            revCell.textContent = job.rev_no || "";
+            tr.appendChild(revCell);
+
+            const ownerCell = document.createElement("td");
+            const ownerInput = document.createElement("input");
+            ownerInput.type = "text";
+            ownerInput.className = "owner-input";
+            ownerInput.dataset.field = "owner";
+            ownerInput.value = job.owner || "";
+            ownerInput.dataset.original = job.owner || "";
+            ownerInput.placeholder = "Enter owner...";
+            ownerInput.onchange = () => saveOwner(ownerInput, job.sid);
+            ownerInput.onkeydown = (e) => { if (e.key === "Enter") ownerInput.blur(); };
+            ownerCell.appendChild(ownerInput);
+            tr.appendChild(ownerCell);
+
+            const locusCell = document.createElement("td");
+            locusCell.textContent = job.locus_addr || "";
+            tr.appendChild(locusCell);
+
+            const townCell = document.createElement("td");
+            townCell.textContent = job.town || "";
+            tr.appendChild(townCell);
+
+            const deadlineCell = document.createElement("td");
+            const deadlineInput = document.createElement("input");
+            deadlineInput.type = "date";
+            deadlineInput.dataset.field = "is_there_a_deadline";
+            deadlineInput.value = job.is_there_a_deadline || "";
+            deadlineInput.onchange = () => updateDeadline(deadlineInput, job.sid, deadlineInput.value);
+            deadlineCell.appendChild(deadlineInput);
+            tr.appendChild(deadlineCell);
+
+            BOOL_COL_DEFS.forEach(([col, colClass]) => {
+                const td = document.createElement("td");
+                td.className = `center check-cell ${colClass} ${job.highlighted_col === col ? "highlighted" : ""}`.trim();
+                td.dataset.col = col;
+                td.onclick = (e) => handleCellClick(e, td, job.sid, col);
+
+                const cb = document.createElement("input");
+                cb.type = "checkbox";
+                cb.dataset.field = col;
+                cb.checked = Boolean(job[col]);
+                cb.onchange = () => updateField(cb, job.sid, col, cb.checked);
+                td.appendChild(cb);
+                tr.appendChild(td);
+            });
+
+            const closedCell = document.createElement("td");
+            const closedInput = document.createElement("input");
+            closedInput.type = "date";
+            closedInput.dataset.field = "date_file_closed";
+            closedInput.value = job.date_file_closed || "";
+            closedInput.onchange = () => updateField(closedInput, job.sid, "date_file_closed", closedInput.value);
+            closedCell.appendChild(closedInput);
+            tr.appendChild(closedCell);
+
+            rebuildRowSearchText(tr);
+            evaluateDeadlineState(deadlineInput);
+            return tr;
+        }
+
+        function syncRowInPlace(tr, job) {
+            const activeEl = document.activeElement;
+
+            tr.children[0].textContent = job.job_no || "";
+            tr.children[1].textContent = job.client_name || "";
+            tr.children[1].title = job.client_name || "";
+            tr.children[3].textContent = job.rev_no || "";
+            tr.children[5].textContent = job.locus_addr || "";
+            tr.children[6].textContent = job.town || "";
+
+            const startInput = tr.querySelector('input[data-field="start_date"]');
+            if (startInput && activeEl !== startInput) {
+                startInput.value = job.start_date || "";
+            }
+
+            const ownerInput = tr.querySelector('input[data-field="owner"]');
+            if (ownerInput && activeEl !== ownerInput) {
+                ownerInput.value = job.owner || "";
+                ownerInput.dataset.original = job.owner || "";
+            }
+
+            const deadlineInput = tr.querySelector('input[data-field="is_there_a_deadline"]');
+            if (deadlineInput && activeEl !== deadlineInput) {
+                deadlineInput.value = job.is_there_a_deadline || "";
+                evaluateDeadlineState(deadlineInput);
+            }
+
+            const closedInput = tr.querySelector('input[data-field="date_file_closed"]');
+            if (closedInput && activeEl !== closedInput) {
+                closedInput.value = job.date_file_closed || "";
+            }
+
+            tr.querySelectorAll("td.check-cell").forEach(td => {
+                const col = td.dataset.col;
+                const cb = td.querySelector('input[type="checkbox"]');
+                if (cb && activeEl !== cb) {
+                    cb.checked = Boolean(job[col]);
+                }
+                td.classList.toggle("highlighted", job.highlighted_col === col);
+            });
+
+            rebuildRowSearchText(tr);
+        }
+
+        async function syncJobs(manual = false) {
+            if (isSyncing) return;
+            if (document.getElementById("confirm-modal")?.classList.contains("open")) return;
+
+            const tbody = document.querySelector("#jobs-table tbody");
+            if (!tbody) return;
+
+            isSyncing = true;
+            try {
+                const response = await fetch("api/jobs", { cache: "no-store" });
+                const result = await response.json();
+                if (!result.success) {
+                    if (manual) showStatus("error-toast", `Sync error: ${result.error}`);
+                    return;
+                }
+
+                const existingMap = new Map();
+                tbody.querySelectorAll("tr").forEach(tr => {
+                    existingMap.set(String(tr.dataset.sid), tr);
+                });
+
+                const incomingSids = new Set();
+                result.rows.forEach(job => {
+                    const sidKey = String(job.sid);
+                    incomingSids.add(sidKey);
+                    const existingRow = existingMap.get(sidKey);
+                    if (existingRow) {
+                        syncRowInPlace(existingRow, job);
+                    } else {
+                        tbody.appendChild(buildRowElement(job));
+                    }
+                });
+
+                existingMap.forEach((tr, sidKey) => {
+                    if (!incomingSids.has(sidKey)) {
+                        tr.remove();
+                    }
+                });
+
+                refreshOwnerDropdown();
+                applyFilters();
+                updateSyncTimestamp();
+                if (manual) showStatus("success", "Synced latest jobs");
+            } catch (err) {
+                if (manual) showStatus("error-toast", "Network error syncing jobs.");
+            } finally {
+                isSyncing = false;
+            }
+        }
+
+        function exportVisibleToCSV() {
+            const table = document.getElementById("jobs-table");
+            if (!table) return;
+
+            const headers = Array.from(table.querySelectorAll("thead th")).map(th =>
+                th.textContent.replace(/[\u25B2\u25BC]/g, "").trim()
+            );
+
+            const visibleRows = Array.from(table.querySelectorAll("tbody tr")).filter(
+                tr => tr.style.display !== "none"
+            );
+
+            const escapeCSV = (val) => {
+                const str = String(val ?? "");
+                if (str.includes('"') || str.includes(",") || str.includes("\n")) {
+                    return '"' + str.replace(/"/g, '""') + '"';
+                }
+                return str;
+            };
+
+            const lines = [headers.map(escapeCSV).join(",")];
+
+            visibleRows.forEach(tr => {
+                const rowVals = Array.from(tr.children).map(td => {
+                    const cb = td.querySelector('input[type="checkbox"]');
+                    if (cb) return cb.checked ? "Yes" : "";
+                    const input = td.querySelector("input");
+                    if (input) return input.value.trim();
+                    return td.textContent.trim();
+                });
+                lines.push(rowVals.map(escapeCSV).join(","));
+            });
+
+            const blob = new Blob([lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = `BRS_Active_Jobs_${getTodayISO()}.csv`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            showStatus("success", `Exported ${visibleRows.length} rows to CSV`);
         }
 
         function getCellSortValue(row, colIndex) {
@@ -809,17 +1294,27 @@
         }
 
         document.addEventListener("DOMContentLoaded", () => {
+            evaluateAllDeadlines();
+            refreshOwnerDropdown();
             initTableSorting();
+            updateSyncTimestamp();
+
+            setInterval(() => syncJobs(false), 30000);
 
             const modal = document.getElementById("confirm-modal");
-            document.getElementById("confirm-cancel-btn").addEventListener("click", () => closeDeactivateModal(false));
-            document.getElementById("confirm-proceed-btn").addEventListener("click", () => closeDeactivateModal(true));
-            modal.addEventListener("click", (e) => {
-                if (e.target === modal) closeDeactivateModal(false);
-            });
+            const cancelBtn = document.getElementById("modal-cancel-btn");
+            const confirmBtn = document.getElementById("modal-confirm-btn");
+
+            if (cancelBtn) cancelBtn.addEventListener("click", () => closeConfirmModal(false));
+            if (confirmBtn) confirmBtn.addEventListener("click", () => closeConfirmModal(true));
+            if (modal) {
+                modal.addEventListener("click", (e) => {
+                    if (e.target === modal) closeConfirmModal(false);
+                });
+            }
             document.addEventListener("keydown", (e) => {
-                if (e.key === "Escape" && modal.classList.contains("open")) {
-                    closeDeactivateModal(false);
+                if (e.key === "Escape" && modal && modal.classList.contains("open")) {
+                    closeConfirmModal(false);
                 }
             });
         });
