@@ -4,7 +4,7 @@ from contextlib import contextmanager
 from flask import Flask, render_template, request, jsonify
 import psycopg2
 from psycopg2.extras import RealDictCursor
-from psycopg2.pool import SimpleConnectionPool
+from psycopg2.pool import ThreadedConnectionPool
 from cryptography.fernet import Fernet
 from waitress import serve
 
@@ -45,7 +45,7 @@ def load_db_config():
 
 
 DB_CONFIG = load_db_config()
-db_pool = SimpleConnectionPool(minconn=1, maxconn=10, **DB_CONFIG)
+db_pool = ThreadedConnectionPool(minconn=1, maxconn=10, **DB_CONFIG)
 
 
 @contextmanager
@@ -149,7 +149,10 @@ def api_jobs():
 
 @app.route("/update", methods=["POST"])
 def update_job():
-    data = request.get_json()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"success": False, "error": "Invalid JSON payload"}), 400
+
     row_sid = data.get("sid")
     field = data.get("field")
     value = data.get("value")
