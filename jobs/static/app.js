@@ -1,6 +1,7 @@
 let statusTimeout;
 let deadlinesOnly = false;
 let overdueOnly = false;
+let selectedRowSid = null;
 const dbName = document.body.dataset.dbName || "";
 const POLL_INTERVAL_MS = 30000;
 const pendingDeactivatedSids = new Set();
@@ -40,6 +41,27 @@ function showStatus(type, msg) {
             statusEl.classList.remove("visible");
         }, 2200);
     }
+}
+
+function setSelectedRow(tr) {
+    if (!tr) return;
+    const tbody = tr.closest("tbody");
+    if (!tbody) return;
+
+    tbody.querySelectorAll("tr.row-selected").forEach(row => row.classList.remove("row-selected"));
+    tr.classList.add("row-selected");
+    selectedRowSid = tr.dataset.sid || null;
+}
+
+function initRowSelection() {
+    const tbody = document.querySelector("#jobs-table tbody");
+    if (!tbody) return;
+
+    tbody.addEventListener("click", (event) => {
+        const tr = event.target.closest("tr");
+        if (!tr || !tbody.contains(tr)) return;
+        setSelectedRow(tr);
+    });
 }
 
 function updateLastSyncLabel() {
@@ -422,6 +444,9 @@ function applyFilters() {
 function createRowElement(job) {
     const tr = document.createElement("tr");
     tr.dataset.sid = job.sid;
+    if (selectedRowSid !== null && String(selectedRowSid) === String(job.sid)) {
+        tr.classList.add("row-selected");
+    }
 
     let boolCellsHtml = "";
     BOOL_COL_DEFS.forEach(([col, colClass]) => {
@@ -495,6 +520,10 @@ async function syncJobsFromServer(isManual = false) {
 
         const activeEl = document.activeElement;
         const incomingSids = new Set(data.rows.map(r => String(r.sid)));
+
+        if (selectedRowSid !== null && !incomingSids.has(String(selectedRowSid))) {
+            selectedRowSid = null;
+        }
 
         Array.from(tbody.querySelectorAll("tr")).forEach(tr => {
             const sidStr = tr.dataset.sid;
@@ -623,17 +652,28 @@ function initHeaderTooltips() {
     const ttBody = document.getElementById("tt-body");
     if (!tooltip) return;
 
+    let tooltipFadeTimeout;
+
+    function scheduleTooltipFade() {
+        clearTimeout(tooltipFadeTimeout);
+        tooltipFadeTimeout = setTimeout(() => {
+            tooltip.classList.remove("visible");
+        }, 5000);
+    }
+
     document.querySelectorAll("#jobs-table thead th[data-tip]").forEach(th => {
         th.addEventListener("mouseenter", (e) => {
             ttTitle.textContent = th.dataset.tipTitle || th.textContent.trim();
             ttBody.textContent = th.dataset.tip || "";
             tooltip.classList.add("visible");
             positionTooltip(e);
+            scheduleTooltipFade();
         });
 
         th.addEventListener("mousemove", positionTooltip);
 
         th.addEventListener("mouseleave", () => {
+            clearTimeout(tooltipFadeTimeout);
             tooltip.classList.remove("visible");
         });
     });
@@ -711,6 +751,7 @@ function initTableSorting() {
 document.addEventListener("DOMContentLoaded", () => {
     classifyAllDeadlines();
     rebuildOwnerFilter();
+    initRowSelection();
     initHeaderTooltips();
     initTableSorting();
     updateLastSyncLabel();
