@@ -109,7 +109,7 @@
                             data-search="{{ (row['job_no'] or '') ~ ' ' ~ (row['client_name'] or '') ~ ' ' ~ (row['rev_no'] or '') ~ ' ' ~ (row['owner'] or '') ~ ' ' ~ (row['locus_addr'] or '') ~ ' ' ~ (row['town'] or '') }}"
                             data-has-deadline="{{ '1' if row['is_there_a_deadline'] else '0' }}">
                             <td class="mono job-col sticky-col-1">{{ row['job_no'] if row['job_no'] is not none else '' }}</td>
-                            <td class="client-col sticky-col-2" title="{{ row['client_name'] or '' }}">{{ row['client_name'] if row['client_name'] is not none else '' }}</td>
+                            <td class="client-col truncate-cell sticky-col-2">{{ row['client_name'] if row['client_name'] is not none else '' }}</td>
                             <td>
                                 <input type="date"
                                        data-field="start_date"
@@ -127,7 +127,7 @@
                                        onchange="saveOwner(this, {{ row['sid'] }})"
                                        onkeydown="if(event.key==='Enter'){this.blur();}">
                             </td>
-                            <td>{{ row['locus_addr'] if row['locus_addr'] is not none else '' }}</td>
+                            <td class="locus-col truncate-cell">{{ row['locus_addr'] if row['locus_addr'] is not none else '' }}</td>
                             <td>{{ row['town'] if row['town'] is not none else '' }}</td>
                             <td>
                                 <input type="date"

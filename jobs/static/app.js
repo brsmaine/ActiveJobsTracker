@@ -173,6 +173,30 @@ function rebuildRowSearchText(tr) {
     tr.dataset.search = `${jobNo} ${clientName} ${revNo} ${owner} ${locusAddr} ${town}`;
 }
 
+function updateOverflowTooltip(el) {
+    if (!el) return;
+    const text = el.textContent?.trim() || "";
+    if (!text) {
+        el.removeAttribute("title");
+        return;
+    }
+
+    if (el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight) {
+        el.title = text;
+    } else {
+        el.removeAttribute("title");
+    }
+}
+
+function refreshRowOverflowTooltips(tr) {
+    if (!tr) return;
+    tr.querySelectorAll("td.truncate-cell").forEach(updateOverflowTooltip);
+}
+
+function refreshAllOverflowTooltips() {
+    document.querySelectorAll("#jobs-table tbody tr").forEach(refreshRowOverflowTooltips);
+}
+
 function applyDeactivatedRowVisuals(tr, rowSid) {
     if (!tr) return;
     pendingDeactivatedSids.add(String(rowSid));
@@ -465,7 +489,7 @@ function createRowElement(job) {
 
     tr.innerHTML = `
         <td class="mono job-col sticky-col-1"></td>
-        <td class="client-col sticky-col-2"></td>
+        <td class="client-col truncate-cell sticky-col-2"></td>
         <td>
             <input type="date" data-field="start_date" value="${job.start_date || ""}"
                    onchange="updateField(this, ${job.sid}, 'start_date', this.value)">
@@ -477,7 +501,7 @@ function createRowElement(job) {
                    onchange="saveOwner(this, ${job.sid})"
                    onkeydown="if(event.key==='Enter'){this.blur();}">
         </td>
-        <td></td>
+        <td class="locus-col truncate-cell"></td>
         <td></td>
         <td>
             <input type="date" data-field="is_there_a_deadline" value="${job.is_there_a_deadline || ""}"
@@ -492,13 +516,13 @@ function createRowElement(job) {
 
     tr.children[0].textContent = job.job_no || "";
     tr.children[1].textContent = job.client_name || "";
-    tr.children[1].title = job.client_name || "";
     tr.children[3].textContent = job.rev_no || "";
     const ownerInp = tr.querySelector("input.owner-input");
     ownerInp.value = job.owner || "";
     ownerInp.dataset.original = job.owner || "";
     tr.children[5].textContent = job.locus_addr || "";
     tr.children[6].textContent = job.town || "";
+    refreshRowOverflowTooltips(tr);
 
     classifyDeadlineInput(tr.querySelector('input[data-field="is_there_a_deadline"]'));
     rebuildRowSearchText(tr);
@@ -550,7 +574,6 @@ async function syncJobsFromServer(isManual = false) {
 
             tr.children[0].textContent = job.job_no || "";
             tr.children[1].textContent = job.client_name || "";
-            tr.children[1].title = job.client_name || "";
             tr.children[3].textContent = job.rev_no || "";
             tr.children[5].textContent = job.locus_addr || "";
             tr.children[6].textContent = job.town || "";
@@ -582,6 +605,7 @@ async function syncJobsFromServer(isManual = false) {
             });
 
             rebuildRowSearchText(tr);
+            refreshRowOverflowTooltips(tr);
         });
 
         rebuildOwnerFilter();
@@ -751,9 +775,11 @@ function initTableSorting() {
 document.addEventListener("DOMContentLoaded", () => {
     classifyAllDeadlines();
     rebuildOwnerFilter();
+    refreshAllOverflowTooltips();
     initRowSelection();
     initHeaderTooltips();
     initTableSorting();
     updateLastSyncLabel();
     setInterval(() => syncJobsFromServer(false), POLL_INTERVAL_MS);
+    window.addEventListener("resize", refreshAllOverflowTooltips);
 });
