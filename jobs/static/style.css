@@ -287,8 +287,8 @@ th.center, td.center { text-align: center; }
 .client-col { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
 .locus-col { width: 30ch; max-width: 30ch; overflow: hidden; text-overflow: ellipsis; }
 
-/* Floating Dark-Mode Column Tooltip */
-#header-tooltip {
+/* Floating Dark-Mode Column Tooltips */
+#header-tooltip, #overflow-tooltip {
     position: fixed;
     z-index: 2000;
     pointer-events: none;
@@ -304,8 +304,9 @@ th.center, td.center { text-align: center; }
     opacity: 0;
     transform: translateY(4px);
     transition: opacity 0.14s ease, transform 0.14s ease;
+    overflow-wrap: anywhere;
 }
-#header-tooltip.visible {
+#header-tooltip.visible, #overflow-tooltip.visible {
     opacity: 1;
     transform: translateY(0);
 }
