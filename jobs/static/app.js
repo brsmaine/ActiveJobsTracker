@@ -173,28 +173,42 @@ function rebuildRowSearchText(tr) {
     tr.dataset.search = `${jobNo} ${clientName} ${revNo} ${owner} ${locusAddr} ${town}`;
 }
 
-function updateOverflowTooltip(el) {
-    if (!el) return;
-    const text = el.textContent?.trim() || "";
-    if (!text) {
-        el.removeAttribute("title");
-        return;
+function initOverflowTooltips() {
+    const tbody = document.querySelector("#jobs-table tbody");
+    const tooltip = document.getElementById("overflow-tooltip");
+    if (!tbody || !tooltip) return;
+
+    let activeCell = null;
+    let tooltipFadeTimeout;
+
+    function hideTooltip() {
+        clearTimeout(tooltipFadeTimeout);
+        tooltip.classList.remove("visible");
+        activeCell = null;
     }
 
-    if (el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight) {
-        el.title = text;
-    } else {
-        el.removeAttribute("title");
-    }
-}
+    tbody.addEventListener("mouseover", (e) => {
+        const cell = e.target.closest("td.truncate-cell");
+        if (!cell || !tbody.contains(cell) || cell === activeCell) return;
+        hideTooltip();
+        const text = cell.textContent.trim();
+        if (!text || (cell.scrollWidth <= cell.clientWidth && cell.scrollHeight <= cell.clientHeight)) return;
 
-function refreshRowOverflowTooltips(tr) {
-    if (!tr) return;
-    tr.querySelectorAll("td.truncate-cell").forEach(updateOverflowTooltip);
-}
+        activeCell = cell;
+        tooltip.textContent = text;
+        tooltip.classList.add("visible");
+        positionTooltip(tooltip, e);
+        tooltipFadeTimeout = setTimeout(hideTooltip, 3000);
+    });
 
-function refreshAllOverflowTooltips() {
-    document.querySelectorAll("#jobs-table tbody tr").forEach(refreshRowOverflowTooltips);
+    tbody.addEventListener("mousemove", (e) => {
+        if (activeCell) positionTooltip(tooltip, e);
+    });
+    tbody.addEventListener("mouseout", (e) => {
+        if (activeCell && !activeCell.contains(e.relatedTarget)) hideTooltip();
+    });
+    document.querySelector(".table-wrapper").addEventListener("scroll", hideTooltip);
+    window.addEventListener("resize", hideTooltip);
 }
 
 function applyDeactivatedRowVisuals(tr, rowSid) {
@@ -522,7 +536,6 @@ function createRowElement(job) {
     ownerInp.dataset.original = job.owner || "";
     tr.children[5].textContent = job.locus_addr || "";
     tr.children[6].textContent = job.town || "";
-    refreshRowOverflowTooltips(tr);
 
     classifyDeadlineInput(tr.querySelector('input[data-field="is_there_a_deadline"]'));
     rebuildRowSearchText(tr);
@@ -605,7 +618,6 @@ async function syncJobsFromServer(isManual = false) {
             });
 
             rebuildRowSearchText(tr);
-            refreshRowOverflowTooltips(tr);
         });
 
         rebuildOwnerFilter();
@@ -690,33 +702,33 @@ function initHeaderTooltips() {
             ttTitle.textContent = th.dataset.tipTitle || th.textContent.trim();
             ttBody.textContent = th.dataset.tip || "";
             tooltip.classList.add("visible");
-            positionTooltip(e);
+            positionTooltip(tooltip, e);
             scheduleTooltipFade();
         });
 
-        th.addEventListener("mousemove", positionTooltip);
+        th.addEventListener("mousemove", (e) => positionTooltip(tooltip, e));
 
         th.addEventListener("mouseleave", () => {
             clearTimeout(tooltipFadeTimeout);
             tooltip.classList.remove("visible");
         });
     });
+}
 
-    function positionTooltip(e) {
-        const pad = 12;
-        const rect = tooltip.getBoundingClientRect();
-        let left = e.clientX + pad;
-        let top = e.clientY + 18;
+function positionTooltip(tooltip, e) {
+    const pad = 12;
+    const rect = tooltip.getBoundingClientRect();
+    let left = e.clientX + pad;
+    let top = e.clientY + 18;
 
-        if (left + rect.width > window.innerWidth - pad) {
-            left = window.innerWidth - rect.width - pad;
-        }
-        if (top + rect.height > window.innerHeight - pad) {
-            top = e.clientY - rect.height - pad;
-        }
-        tooltip.style.left = `${Math.max(pad, left)}px`;
-        tooltip.style.top = `${Math.max(pad, top)}px`;
+    if (left + rect.width > window.innerWidth - pad) {
+        left = window.innerWidth - rect.width - pad;
     }
+    if (top + rect.height > window.innerHeight - pad) {
+        top = e.clientY - rect.height - pad;
+    }
+    tooltip.style.left = `${Math.max(pad, left)}px`;
+    tooltip.style.top = `${Math.max(pad, top)}px`;
 }
 
 function initTableSorting() {
@@ -775,11 +787,10 @@ function initTableSorting() {
 document.addEventListener("DOMContentLoaded", () => {
     classifyAllDeadlines();
     rebuildOwnerFilter();
-    refreshAllOverflowTooltips();
+    initOverflowTooltips();
     initRowSelection();
     initHeaderTooltips();
     initTableSorting();
     updateLastSyncLabel();
     setInterval(() => syncJobsFromServer(false), POLL_INTERVAL_MS);
-    window.addEventListener("resize", refreshAllOverflowTooltips);
 });
