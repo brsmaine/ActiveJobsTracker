@@ -57,11 +57,13 @@ function initRowSelection() {
     const tbody = document.querySelector("#jobs-table tbody");
     if (!tbody) return;
 
-    tbody.addEventListener("click", (event) => {
+    const selectRow = (event) => {
         const tr = event.target.closest("tr");
         if (!tr || !tbody.contains(tr)) return;
         setSelectedRow(tr);
-    });
+    };
+    tbody.addEventListener("click", selectRow);
+    tbody.addEventListener("focusin", selectRow);
 }
 
 function updateLastSyncLabel() {

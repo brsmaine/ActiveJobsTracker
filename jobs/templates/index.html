@@ -26,6 +26,7 @@
             <select id="owner-filter" class="owner-select" onchange="applyFilters()" title="Filter by Owner">
                 <option value="">All Owners</option>
             </select>
+            <a href="priority" class="filter-btn" style="text-decoration: none;">Priority</a>
             <button type="button" id="deadline-filter-btn" class="filter-btn" onclick="toggleDeadlineFilter()">Deadlines Only</button>
             <button type="button" id="overdue-filter-btn" class="filter-btn" onclick="toggleOverdueFilter()">Overdue Only</button>
             <button type="button" class="export-btn" onclick="exportVisibleCSV()" title="Export currently visible rows to CSV">Export CSV</button>
@@ -81,29 +82,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    {% set bool_cols = [
-                        ('active', ''),
-                        ('drone', ''),
-                        ('wetlands', ''),
-                        ('schedule_chris', 'col-green'),
-                        ('res_dept', 'col-blue'),
-                        ('field_work', 'col-green'),
-                        ('cad', 'col-pink'),
-                        ('res_dept_2', 'col-blue'),
-                        ('chris_2nd_visit', 'col-green'),
-                        ('cad_changes', 'col-pink'),
-                        ('review_by_nick', 'col-orange'),
-                        ('back_to_cad_or_research', ''),
-                        ('nicholas_review_2', 'col-orange'),
-                        ('prelim_to_client', ''),
-                        ('response_client', ''),
-                        ('remove_prelim', ''),
-                        ('invoicing', 'col-yellow'),
-                        ('finalize_plan', ''),
-                        ('close_case_gis', ''),
-                        ('three_copies', ''),
-                        ('file_w_registry', '')
-                    ] %}
+                    {% from 'workflow_columns.html' import bool_cols %}
                     {% for row in rows %}
                         <tr data-sid="{{ row['sid'] }}"
                             data-search="{{ (row['job_no'] or '') ~ ' ' ~ (row['client_name'] or '') ~ ' ' ~ (row['rev_no'] or '') ~ ' ' ~ (row['owner'] or '') ~ ' ' ~ (row['locus_addr'] or '') ~ ' ' ~ (row['town'] or '') }}"

@@ -1,6 +1,7 @@
 import os
 import json
 from contextlib import contextmanager
+from datetime import datetime
 from flask import Flask, render_template, request, jsonify
 import psycopg2
 from psycopg2.extras import RealDictCursor
@@ -111,7 +112,8 @@ BOOLEAN_FIELDS = {
 }
 DATE_FIELDS = {"start_date", "is_there_a_deadline", "date_file_closed"}
 TEXT_FIELDS = {"owner"}
-ALLOWED_UPDATE_FIELDS = BOOLEAN_FIELDS | DATE_FIELDS | TEXT_FIELDS | {"highlighted_col"}
+ALLOWED_UPDATE_FIELDS = BOOLEAN_FIELDS | DATE_FIELDS | TEXT_FIELDS | {"highlighted_col", "notes"}
+PRIORITY_LEVELS = tuple(range(1, 21))
 
 
 def serialize_row(row):
@@ -135,6 +137,38 @@ def index():
         return render_template("index.html", rows=[], error=str(e), **env_ctx)
 
 
+@app.route("/priority")
+def priority_page():
+    env_ctx = get_env_context()
+    try:
+        with get_db_conn() as conn:
+            try:
+                with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                    cur.execute(
+                        """
+                        SELECT sid, job_no, priority, client_name, highlighted_col AS status, notes
+                        FROM brs_jobs
+                        WHERE active IS TRUE
+                        ORDER BY
+                            CASE
+                                WHEN priority BETWEEN 1 AND 20 THEN 0
+                                WHEN priority IS NULL THEN 2
+                                ELSE 1
+                            END,
+                            CASE WHEN priority BETWEEN 1 AND 20 THEN priority END ASC,
+                            CASE WHEN priority IS NOT NULL AND priority NOT BETWEEN 1 AND 20 THEN priority END ASC,
+                            job_no DESC;
+                        """
+                    )
+                    rows = cur.fetchall()
+            except Exception:
+                conn.rollback()
+                raise
+        return render_template("priority.html", rows=rows, error=None, priority_levels=PRIORITY_LEVELS, **env_ctx)
+    except Exception as e:
+        return render_template("priority.html", rows=[], error=str(e), priority_levels=PRIORITY_LEVELS, **env_ctx)
+
+
 @app.route("/api/jobs", methods=["GET"])
 def api_jobs():
     try:
@@ -143,6 +177,84 @@ def api_jobs():
                 cur.execute(SQL_QUERY)
                 rows = [serialize_row(r) for r in cur.fetchall()]
                 return jsonify({"success": True, "rows": rows})
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
+
+
+@app.route("/priority/update", methods=["POST"])
+def update_priority():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not all(key in data for key in ("sid", "value", "original")):
+        return jsonify({"success": False, "error": "Invalid priority payload"}), 400
+
+    row_sid = data["sid"]
+    value = data["value"]
+    original = data["original"]
+    if (row_sid is None or
+            (value is not None and (type(value) is not int or value not in PRIORITY_LEVELS)) or
+            (original is not None and (type(original) is not int or not -(2 ** 31) <= original < 2 ** 31))):
+        return jsonify({"success": False, "error": "Invalid priority payload"}), 400
+
+    try:
+        with get_db_conn() as conn:
+            try:
+                with conn.cursor() as cur:
+                    modified = ", last_modified = NOW()" if HAS_LAST_MODIFIED else ""
+                    cur.execute(
+                        f"UPDATE brs_jobs SET priority = %s{modified} "
+                        "WHERE sid = %s AND priority IS NOT DISTINCT FROM %s;",
+                        (value, row_sid, original),
+                    )
+                    if cur.rowcount == 0:
+                        conn.rollback()
+                        return jsonify({"success": False, "error": "Priority changed or the job no longer exists. Reload the page before saving."}), 409
+                    conn.commit()
+                return jsonify({"success": True})
+            except Exception as e:
+                conn.rollback()
+                return jsonify({"success": False, "error": str(e)}), 500
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
+
+
+@app.route("/notes", methods=["POST"])
+def save_notes():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"success": False, "error": "Invalid JSON payload"}), 400
+
+    row_sid = data.get("sid")
+    original = data.get("original")
+    existing = data.get("existing")
+    new_note = data.get("new_note")
+    if row_sid is None or not all(isinstance(value, str) for value in (original, existing, new_note)):
+        return jsonify({"success": False, "error": "Invalid notes payload"}), 400
+
+    if new_note.strip():
+        timestamp = datetime.now().strftime("%m/%d/%y %I:%M %p")
+        separator = "\n\n" if existing else ""
+        notes = f"[{timestamp}] {new_note.strip()}{separator}{existing}"
+    else:
+        notes = existing
+
+    try:
+        with get_db_conn() as conn:
+            try:
+                with conn.cursor() as cur:
+                    modified = ", last_modified = NOW()" if HAS_LAST_MODIFIED else ""
+                    cur.execute(
+                        f"UPDATE brs_jobs SET notes = %s{modified} "
+                        "WHERE sid = %s AND COALESCE(notes, '') = %s;",
+                        (notes, row_sid, original),
+                    )
+                    if cur.rowcount == 0:
+                        conn.rollback()
+                        return jsonify({"success": False, "error": "Notes changed or the job no longer exists. Reload the page before saving."}), 409
+                    conn.commit()
+                return jsonify({"success": True, "notes": notes})
+            except Exception as e:
+                conn.rollback()
+                return jsonify({"success": False, "error": str(e)}), 500
     except Exception as e:
         return jsonify({"success": False, "error": str(e)}), 500
 
@@ -170,6 +282,10 @@ def update_job():
     elif field in TEXT_FIELDS:
         cleaned = str(value).strip() if value is not None else ""
         db_value = cleaned if cleaned else None
+    elif field == "notes":
+        if not isinstance(value, str):
+            return jsonify({"success": False, "error": "Notes must be text"}), 400
+        db_value = value
     elif field == "highlighted_col":
         if value is not None and value not in BOOLEAN_FIELDS:
             return jsonify({"success": False, "error": "Invalid highlight column"}), 400
@@ -189,6 +305,9 @@ def update_job():
                             f"UPDATE brs_jobs SET {field} = %s WHERE sid = %s;",
                             (db_value, row_sid),
                         )
+                    if field == "notes" and cur.rowcount == 0:
+                        conn.rollback()
+                        return jsonify({"success": False, "error": "Job not found"}), 404
                     conn.commit()
                 return jsonify({"success": True})
             except Exception as e:

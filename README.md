@@ -33,6 +33,12 @@ flowchart TD
 
 Ensure the target database (`BRS_GIS_PRD` or `BRS_GIS_DEV`) contains the `brs_jobs` table with a unique `sid` key and the 29 workflow columns queried by the application.
 
+### Priority Page Notes
+
+On both the active tracker and priority page, clicking a row or focusing a control highlights that row. The active tracker's saved workflow cell highlights remain visible independently of the selected row.
+
+The priority page requires a `priority` integer column and a `notes` text column on `brs_jobs`. If the notes column does not already exist, run `jobs\migrations\add_job_notes.sql` against the target database. The application database user needs permission to read and update both columns. Restart or redeploy the application after updating its files. The page opens sorted by priority ascending, with level 1 first, other legacy priority values after levels 1–20, and unassigned jobs last. Click a row to highlight it, or click a column heading to sort; click the same heading again to reverse the order. The Notes heading sorts by the stored note text, and empty values appear last. Select **Unassigned** or a priority level from 1 to 20 in the priority dropdown; changes save immediately. The color ramp runs from red (1) through orange and yellow to green (20); unassigned and other existing values are neutral. Existing priority numbers are not renumbered. On the priority page, click **Notes** for a job. Add text in **New note** and select **Save** to place it above previous notes with a short date and time in the application server's local time zone. The saved notes appear immediately; select **Close** when finished. Previous notes are read-only and retain their order. Notes are shared by users of that database.
+
 ### Option A: Add Workflow Columns to an Existing `brs_jobs` Table
 
 ```sql

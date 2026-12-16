@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Priority Jobs ({{ env_label }})</title>
+    <link rel="stylesheet" href="static/style.css">
+</head>
+<body>
+    <div class="header-bar">
+        <div class="title-group">
+            <div>
+                <div style="display: flex; align-items: center; gap: 0.55rem;">
+                    <h2>Priority Jobs</h2>
+                    <span class="{{ env_class }}">{{ env_label }}</span>
+                </div>
+                <p>Showing {{ rows|length }} active jobs &bull; {{ db_name }}</p>
+            </div>
+        </div>
+        <div class="controls-bar">
+            <a href="." class="filter-btn" style="text-decoration: none;">Back to Active Jobs</a>
+        </div>
+    </div>
+
+    {% if error %}
+        <div class="error">
+            <strong>Database Error:</strong> {{ error }}
+        </div>
+    {% elif rows %}
+        <div class="table-wrapper">
+            <table id="priority-table">
+                <thead>
+                    <tr>
+                        <th class="sortable" scope="col"><button type="button" class="sort-button" data-sort-column="0">job_no</button></th>
+                        <th class="sortable sort-asc" scope="col" aria-sort="ascending"><button type="button" class="sort-button" data-sort-column="1">priority</button></th>
+                        <th class="sortable" scope="col"><button type="button" class="sort-button" data-sort-column="2">Status</button></th>
+                        <th class="sortable" scope="col"><button type="button" class="sort-button" data-sort-column="3">client_name</button></th>
+                        <th class="sortable" scope="col"><button type="button" class="sort-button" data-sort-column="4">Notes</button></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% from 'workflow_columns.html' import bool_cols %}
+                    {% set status_colors = dict(bool_cols) %}
+                    {% for row in rows %}
+                        <tr>
+                            <td class="job-col">{{ row['job_no'] }}</td>
+                            <td>
+                                <select class="owner-select priority-select" aria-label="Priority for job {{ row['job_no'] }}" data-sid="{{ row['sid'] }}" data-original="{{ row['priority'] if row['priority'] is not none else '' }}" data-level="{{ row['priority'] if row['priority'] in priority_levels else '' }}">
+                                    <option value="" {% if row['priority'] is none %}selected{% endif %}>Unassigned</option>
+                                    {% if row['priority'] is not none and row['priority'] not in priority_levels %}
+                                        <option value="{{ row['priority'] }}" data-legacy selected>Current: {{ row['priority'] }}</option>
+                                    {% endif %}
+                                    {% for level in priority_levels %}
+                                        <option value="{{ level }}" {% if row['priority'] == level %}selected{% endif %}>{{ level }}</option>
+                                    {% endfor %}
+                                </select>
+                                <span class="priority-message" role="status" aria-live="polite"></span>
+                            </td>
+                            <td data-sort-value="{{ row['status'] or '' }}">{% if row['status'] %}<span class="status-badge {{ status_colors.get(row['status'], '') }}">{{ row['status']|upper }}</span>{% else %}—{% endif %}</td>
+                            <td>{{ row['client_name'] or '' }}</td>
+                            <td><button type="button" class="filter-btn notes-button" data-sid="{{ row['sid'] }}" data-job-no="{{ row['job_no'] }}" data-notes="{{ (row['notes'] or '')|tojson|forceescape }}">Notes</button></td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p>No active jobs found.</p>
+    {% endif %}
+
+    <dialog id="notes-dialog" class="notes-dialog" aria-labelledby="notes-title">
+        <form id="notes-form">
+            <h2 id="notes-title">Job Notes</h2>
+            <label for="notes-text">Previous notes</label>
+            <textarea id="notes-text" rows="8" readonly></textarea>
+            <label for="new-note">New note (timestamp added on save)</label>
+            <textarea id="new-note" rows="5"></textarea>
+            <p id="notes-error" role="alert" hidden></p>
+            <p id="notes-status" role="status" aria-live="polite"></p>
+            <div class="modal-actions">
+                <button type="button" id="notes-close" class="modal-btn modal-btn-cancel">Close</button>
+                <button type="submit" id="notes-save" class="modal-btn modal-btn-cancel">Save</button>
+            </div>
+        </form>
+    </dialog>
+    <script src="static/priority.js" defer></script>
+</body>
+</html>
