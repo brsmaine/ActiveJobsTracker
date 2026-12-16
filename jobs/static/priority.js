@@ -1,0 +1,197 @@
+const notesDialog = document.getElementById("notes-dialog");
+const notesForm = document.getElementById("notes-form");
+const notesText = document.getElementById("notes-text");
+const newNote = document.getElementById("new-note");
+const notesTitle = document.getElementById("notes-title");
+const notesError = document.getElementById("notes-error");
+const notesStatus = document.getElementById("notes-status");
+const notesClose = document.getElementById("notes-close");
+const notesSave = document.getElementById("notes-save");
+let currentNotesButton = null;
+let notesSaving = false;
+const priorityTable = document.getElementById("priority-table");
+let sortColumn = 1;
+let sortAscending = true;
+
+function sortPriorityRows() {
+	if (!priorityTable || sortColumn === null) return;
+	const tbody = priorityTable.querySelector("tbody");
+	const rows = Array.from(tbody.rows);
+	const valueFor = row => {
+		const cell = row.cells[sortColumn];
+		if (sortColumn === 1) return cell.querySelector("select").dataset.original;
+		if (sortColumn === 4) return JSON.parse(cell.querySelector(".notes-button").dataset.notes).trim();
+		return (cell.dataset.sortValue !== undefined ? cell.dataset.sortValue : cell.textContent).trim();
+	};
+	rows.sort((a, b) => {
+		const left = valueFor(a);
+		const right = valueFor(b);
+		if (!left || !right) return left ? -1 : right ? 1 : 0;
+		let comparison;
+		if (sortColumn === 1) {
+			const leftPriority = Number(left);
+			const rightPriority = Number(right);
+			const leftGroup = leftPriority >= 1 && leftPriority <= 20 ? 0 : 1;
+			const rightGroup = rightPriority >= 1 && rightPriority <= 20 ? 0 : 1;
+			if (leftGroup !== rightGroup) return leftGroup - rightGroup;
+			comparison = leftPriority - rightPriority;
+		} else {
+			comparison = left.localeCompare(right, undefined, { numeric: true, sensitivity: "base" });
+		}
+		return sortAscending ? comparison : -comparison;
+	});
+	rows.forEach(row => tbody.appendChild(row));
+}
+
+if (priorityTable) {
+	const tbody = priorityTable.querySelector("tbody");
+	const selectRow = event => {
+		const row = event.target.closest("tr");
+		if (!row || !tbody.contains(row)) return;
+		tbody.querySelectorAll("tr.row-selected").forEach(selected => selected.classList.remove("row-selected"));
+		row.classList.add("row-selected");
+	};
+	tbody.addEventListener("click", selectRow);
+	tbody.addEventListener("focusin", selectRow);
+	const sortButtons = priorityTable.querySelectorAll(".sort-button");
+	sortButtons.forEach(button => {
+		button.addEventListener("click", () => {
+			const column = Number(button.dataset.sortColumn);
+			sortAscending = sortColumn === column ? !sortAscending : true;
+			sortColumn = column;
+			priorityTable.querySelectorAll("thead th").forEach(header => {
+				header.classList.remove("sort-asc", "sort-desc");
+				header.removeAttribute("aria-sort");
+			});
+			const header = button.closest("th");
+			header.classList.add(sortAscending ? "sort-asc" : "sort-desc");
+			header.setAttribute("aria-sort", sortAscending ? "ascending" : "descending");
+			sortPriorityRows();
+		});
+	});
+	const priorityButton = Array.from(sortButtons).find(button => Number(button.dataset.sortColumn) === sortColumn);
+	if (priorityButton) {
+		const header = priorityButton.closest("th");
+		header.classList.add("sort-asc");
+		header.setAttribute("aria-sort", "ascending");
+		sortPriorityRows();
+	}
+}
+
+const linkedJobId = new URLSearchParams(window.location.search).get("job");
+if (linkedJobId !== null) {
+	const linkedRow = priorityTable && Array.from(priorityTable.querySelector("tbody").rows)
+		.find(row => row.dataset.sid === linkedJobId);
+	if (linkedRow) {
+		linkedRow.classList.add("row-selected");
+		linkedRow.scrollIntoView({ block: "center", inline: "nearest" });
+	} else {
+		const error = document.getElementById("linked-job-error");
+		error.textContent = "The linked job is not available on the Priority page.";
+		error.hidden = false;
+	}
+}
+
+document.querySelectorAll(".priority-select").forEach(select => {
+	select.addEventListener("change", async () => {
+		const message = select.parentElement.querySelector(".priority-message");
+		const value = select.value === "" ? null : Number(select.value);
+		const original = select.dataset.original === "" ? null : Number(select.dataset.original);
+		if (value === original) return;
+		select.disabled = true;
+		message.textContent = "Saving...";
+		let conflicted = false;
+		try {
+			const response = await fetch("priority/update", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ sid: select.dataset.sid, value, original })
+			});
+			const result = await response.json();
+			if (!response.ok || !result.success) {
+				conflicted = response.status === 409;
+				throw new Error(result.error || `Save failed (HTTP ${response.status})`);
+			}
+			select.dataset.original = select.value;
+			select.dataset.level = select.value;
+			const oldOption = select.querySelector("option[data-legacy]");
+			if (oldOption) oldOption.remove();
+			message.textContent = "Saved";
+			if (sortColumn === 1) sortPriorityRows();
+		} catch (error) {
+			select.value = select.dataset.original;
+			message.textContent = `Unable to save: ${error.message}`;
+		} finally {
+			select.disabled = conflicted;
+		}
+	});
+});
+
+document.querySelectorAll(".notes-button").forEach(button => {
+	button.addEventListener("click", () => {
+		currentNotesButton = button;
+		notesTitle.textContent = `Notes for job ${button.dataset.jobNo}`;
+		notesText.value = JSON.parse(button.dataset.notes);
+		newNote.value = "";
+		notesError.hidden = true;
+		notesStatus.textContent = "";
+		notesDialog.showModal();
+		newNote.focus();
+	});
+});
+
+function closeNotes() {
+	const original = JSON.parse(currentNotesButton.dataset.notes);
+	if ((notesText.value !== original || newNote.value.trim()) &&
+		!window.confirm("Discard unsaved changes to notes?")) return false;
+	notesDialog.close();
+	return true;
+}
+
+notesClose.addEventListener("click", closeNotes);
+notesDialog.addEventListener("cancel", event => {
+	event.preventDefault();
+	if (!notesSaving) closeNotes();
+});
+
+notesForm.addEventListener("submit", async event => {
+	event.preventDefault();
+	if (notesSaving || !currentNotesButton) return;
+
+	notesSaving = true;
+	notesSave.disabled = true;
+	notesClose.disabled = true;
+	newNote.readOnly = true;
+	notesError.hidden = true;
+	notesStatus.textContent = "Saving...";
+	try {
+		const response = await fetch("notes", {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({
+				sid: currentNotesButton.dataset.sid,
+				original: JSON.parse(currentNotesButton.dataset.notes),
+				existing: notesText.value,
+				new_note: newNote.value
+			})
+		});
+		const result = await response.json();
+		if (!response.ok || !result.success) {
+			throw new Error(result.error || `Save failed (HTTP ${response.status})`);
+		}
+		currentNotesButton.dataset.notes = JSON.stringify(result.notes);
+		notesText.value = result.notes;
+		newNote.value = "";
+		notesStatus.textContent = "Saved";
+		if (sortColumn === 4) sortPriorityRows();
+	} catch (error) {
+		notesStatus.textContent = "";
+		notesError.textContent = `Unable to save notes: ${error.message}`;
+		notesError.hidden = false;
+	} finally {
+		notesSaving = false;
+		notesSave.disabled = false;
+		notesClose.disabled = false;
+		newNote.readOnly = false;
+	}
+});

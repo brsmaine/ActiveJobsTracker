@@ -2,6 +2,8 @@ let statusTimeout;
 let deadlinesOnly = false;
 let overdueOnly = false;
 let selectedRowSid = null;
+let currentSortCol = 1;
+let sortAsc = true;
 const dbName = document.body.dataset.dbName || "";
 const POLL_INTERVAL_MS = 30000;
 const pendingDeactivatedSids = new Set();
@@ -57,11 +59,28 @@ function initRowSelection() {
     const tbody = document.querySelector("#jobs-table tbody");
     if (!tbody) return;
 
-    tbody.addEventListener("click", (event) => {
+    const selectRow = (event) => {
         const tr = event.target.closest("tr");
         if (!tr || !tbody.contains(tr)) return;
         setSelectedRow(tr);
-    });
+    };
+    tbody.addEventListener("click", selectRow);
+    tbody.addEventListener("focusin", selectRow);
+}
+
+function selectLinkedJob() {
+    const jobId = new URLSearchParams(window.location.search).get("job");
+    if (jobId === null) return;
+
+    const rows = document.querySelectorAll("#jobs-table tbody tr");
+    const row = Array.from(rows).find(candidate => candidate.dataset.sid === jobId);
+    if (!row) {
+        showStatus("error-toast", "The linked job is not available in the active tracker.");
+        return;
+    }
+
+    setSelectedRow(row);
+    row.scrollIntoView({ block: "center", inline: "nearest" });
 }
 
 function updateLastSyncLabel() {
@@ -166,10 +185,10 @@ function askConfirmation(title, htmlMessage) {
 function rebuildRowSearchText(tr) {
     const jobNo = tr.querySelector(".job-col")?.textContent.trim() || "";
     const clientName = tr.querySelector(".client-col")?.textContent.trim() || "";
-    const revNo = tr.children[3]?.textContent.trim() || "";
+    const revNo = tr.children[4]?.textContent.trim() || "";
     const owner = tr.querySelector("input.owner-input")?.value.trim() || "";
-    const locusAddr = tr.children[5]?.textContent.trim() || "";
-    const town = tr.children[6]?.textContent.trim() || "";
+    const locusAddr = tr.children[6]?.textContent.trim() || "";
+    const town = tr.children[7]?.textContent.trim() || "";
     tr.dataset.search = `${jobNo} ${clientName} ${revNo} ${owner} ${locusAddr} ${town}`;
 }
 
@@ -479,6 +498,19 @@ function applyFilters() {
     }
 }
 
+function updateTrackerRowDisplay(tr, job) {
+    const link = tr.children[0].querySelector("a");
+    link.textContent = job.job_no == null ? "" : job.job_no;
+    link.href = `priority?job=${encodeURIComponent(job.sid)}`;
+    const priority = tr.children[1].querySelector(".priority-badge");
+    priority.textContent = job.priority == null ? "" : String(job.priority);
+    priority.dataset.level = Number.isInteger(job.priority) && job.priority >= 1 && job.priority <= 20 ? String(job.priority) : "";
+    tr.children[2].textContent = job.client_name || "";
+    tr.children[4].textContent = job.rev_no || "";
+    tr.children[6].textContent = job.locus_addr || "";
+    tr.children[7].textContent = job.town || "";
+}
+
 function createRowElement(job) {
     const tr = document.createElement("tr");
     tr.dataset.sid = job.sid;
@@ -502,8 +534,9 @@ function createRowElement(job) {
     });
 
     tr.innerHTML = `
-        <td class="mono job-col sticky-col-1"></td>
-        <td class="client-col truncate-cell sticky-col-2"></td>
+        <td class="mono job-col sticky-col-1"><a></a></td>
+        <td class="priority-col sticky-col-2"><span class="priority-select priority-badge" data-level=""></span></td>
+        <td class="client-col truncate-cell sticky-col-3"></td>
         <td>
             <input type="date" data-field="start_date" value="${job.start_date || ""}"
                    onchange="updateField(this, ${job.sid}, 'start_date', this.value)">
@@ -528,14 +561,10 @@ function createRowElement(job) {
         </td>
     `;
 
-    tr.children[0].textContent = job.job_no || "";
-    tr.children[1].textContent = job.client_name || "";
-    tr.children[3].textContent = job.rev_no || "";
+    updateTrackerRowDisplay(tr, job);
     const ownerInp = tr.querySelector("input.owner-input");
     ownerInp.value = job.owner || "";
     ownerInp.dataset.original = job.owner || "";
-    tr.children[5].textContent = job.locus_addr || "";
-    tr.children[6].textContent = job.town || "";
 
     classifyDeadlineInput(tr.querySelector('input[data-field="is_there_a_deadline"]'));
     rebuildRowSearchText(tr);
@@ -585,11 +614,7 @@ async function syncJobsFromServer(isManual = false) {
                 return;
             }
 
-            tr.children[0].textContent = job.job_no || "";
-            tr.children[1].textContent = job.client_name || "";
-            tr.children[3].textContent = job.rev_no || "";
-            tr.children[5].textContent = job.locus_addr || "";
-            tr.children[6].textContent = job.town || "";
+            updateTrackerRowDisplay(tr, job);
 
             const startInp = tr.querySelector('input[data-field="start_date"]');
             if (startInp && activeEl !== startInp) startInp.value = job.start_date || "";
@@ -620,6 +645,7 @@ async function syncJobsFromServer(isManual = false) {
             rebuildRowSearchText(tr);
         });
 
+        sortTrackerRows();
         rebuildOwnerFilter();
         applyFilters();
         updateLastSyncLabel();
@@ -731,19 +757,49 @@ function positionTooltip(tooltip, e) {
     tooltip.style.top = `${Math.max(pad, top)}px`;
 }
 
+function sortTrackerRows() {
+    const tbody = document.querySelector("#jobs-table tbody");
+    if (!tbody) return;
+
+    const rows = Array.from(tbody.querySelectorAll("tr"));
+    rows.sort((rowA, rowB) => {
+        const valA = getCellSortValue(rowA, currentSortCol);
+        const valB = getCellSortValue(rowB, currentSortCol);
+
+        if (valA === "" && valB === "") return 0;
+        if (valA === "") return 1;
+        if (valB === "") return -1;
+
+        if (currentSortCol === 1) {
+            const priorityA = Number(valA);
+            const priorityB = Number(valB);
+            const groupA = priorityA >= 1 && priorityA <= 20 ? 0 : 1;
+            const groupB = priorityB >= 1 && priorityB <= 20 ? 0 : 1;
+            if (groupA !== groupB) return groupA - groupB;
+            return sortAsc ? priorityA - priorityB : priorityB - priorityA;
+        }
+        if (typeof valA === "number" && typeof valB === "number") {
+            return sortAsc ? valA - valB : valB - valA;
+        }
+        const comparison = String(valA).localeCompare(String(valB), undefined, {
+            numeric: true,
+            sensitivity: "base"
+        });
+        return sortAsc ? comparison : -comparison;
+    });
+
+    const fragment = document.createDocumentFragment();
+    rows.forEach(row => fragment.appendChild(row));
+    tbody.appendChild(fragment);
+}
+
 function initTableSorting() {
     const table = document.getElementById("jobs-table");
     if (!table) return;
 
     const headers = Array.from(table.querySelectorAll("thead th"));
-    const tbody = table.querySelector("tbody");
-
-    let currentSortCol = -1;
-    let sortAsc = true;
-
     headers.forEach((th, colIndex) => {
         th.classList.add("sortable");
-
         th.addEventListener("click", () => {
             if (currentSortCol === colIndex) {
                 sortAsc = !sortAsc;
@@ -751,35 +807,13 @@ function initTableSorting() {
                 currentSortCol = colIndex;
                 sortAsc = true;
             }
-
-            headers.forEach(h => h.classList.remove("sort-asc", "sort-desc"));
-            th.classList.add(sortAsc ? "sort-asc" : "sort-desc");
-
-            const rows = Array.from(tbody.querySelectorAll("tr"));
-
-            rows.sort((rowA, rowB) => {
-                const valA = getCellSortValue(rowA, colIndex);
-                const valB = getCellSortValue(rowB, colIndex);
-
-                if (typeof valA === "number" && typeof valB === "number") {
-                    return sortAsc ? valA - valB : valB - valA;
-                }
-
-                if (valA === "" && valB === "") return 0;
-                if (valA === "") return 1;
-                if (valB === "") return -1;
-
-                const comparison = String(valA).localeCompare(String(valB), undefined, {
-                    numeric: true,
-                    sensitivity: "base"
-                });
-
-                return sortAsc ? comparison : -comparison;
+            headers.forEach(header => {
+                header.classList.remove("sort-asc", "sort-desc");
+                header.removeAttribute("aria-sort");
             });
-
-            const fragment = document.createDocumentFragment();
-            rows.forEach(row => fragment.appendChild(row));
-            tbody.appendChild(fragment);
+            th.classList.add(sortAsc ? "sort-asc" : "sort-desc");
+            th.setAttribute("aria-sort", sortAsc ? "ascending" : "descending");
+            sortTrackerRows();
         });
     });
 }
@@ -791,6 +825,7 @@ document.addEventListener("DOMContentLoaded", () => {
     initRowSelection();
     initHeaderTooltips();
     initTableSorting();
+    selectLinkedJob();
     updateLastSyncLabel();
     setInterval(() => syncJobsFromServer(false), POLL_INTERVAL_MS);
 });
