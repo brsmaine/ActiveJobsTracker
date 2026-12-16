@@ -264,9 +264,10 @@ th.sortable.sort-desc::after {
     content: "▼";
 }
 
-th.sticky-col-1, td.sticky-col-1 { position: sticky; left: 0; z-index: 1; background-color: var(--bg-surface); }
-th.sticky-col-2, td.sticky-col-2 { position: sticky; left: 95px; z-index: 1; background-color: var(--bg-surface); border-right: 2px solid #334155; }
-th.sticky-col-1, th.sticky-col-2 { background-color: var(--bg-header); z-index: 3; }
+th.sticky-col-1, td.sticky-col-1 { position: sticky; left: 0; z-index: 1; background-color: var(--bg-surface); width: 120px; min-width: 120px; max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
+th.sticky-col-2, td.sticky-col-2 { position: sticky; left: 120px; z-index: 1; background-color: var(--bg-surface); width: 100px; min-width: 100px; max-width: 100px; }
+th.sticky-col-3, td.sticky-col-3 { position: sticky; left: 220px; z-index: 1; background-color: var(--bg-surface); border-right: 2px solid #334155; }
+th.sticky-col-1, th.sticky-col-2, th.sticky-col-3 { background-color: var(--bg-header); z-index: 3; }
 
 tbody tr { transition: opacity 0.25s ease; }
 tbody tr.row-removing { opacity: 0; }
@@ -284,6 +285,8 @@ th.center, td.center { text-align: center; }
 
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
 .job-col { color: #93c5fd; font-weight: 600; min-width: 95px; }
+.job-col a { color: inherit; text-decoration: underline; }
+.job-col a:hover { color: var(--text-primary); }
 .client-col { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
 .locus-col { width: 30ch; max-width: 30ch; overflow: hidden; text-overflow: ellipsis; }
 
@@ -587,6 +590,7 @@ input[type="date"].overdue-deadline {
 .priority-message { display: block; margin-top: 0.3rem; color: var(--text-secondary); white-space: normal; }
 .priority-message:not(:empty) { max-width: 20rem; }
 .priority-select[data-level] { font-weight: 600; }
+.priority-badge:not(:empty) { display: inline-block; min-width: 2rem; padding: 0.2rem 0.45rem; border: 1px solid transparent; border-radius: 5px; text-align: center; }
 .priority-select[data-level="1"] { --priority-hue: 0; }
 .priority-select[data-level="2"] { --priority-hue: 4; }
 .priority-select[data-level="3"] { --priority-hue: 8; }

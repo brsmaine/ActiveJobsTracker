@@ -78,6 +78,20 @@ if (priorityTable) {
 	}
 }
 
+const linkedJobId = new URLSearchParams(window.location.search).get("job");
+if (linkedJobId !== null) {
+	const linkedRow = priorityTable && Array.from(priorityTable.querySelector("tbody").rows)
+		.find(row => row.dataset.sid === linkedJobId);
+	if (linkedRow) {
+		linkedRow.classList.add("row-selected");
+		linkedRow.scrollIntoView({ block: "center", inline: "nearest" });
+	} else {
+		const error = document.getElementById("linked-job-error");
+		error.textContent = "The linked job is not available on the Priority page.";
+		error.hidden = false;
+	}
+}
+
 document.querySelectorAll(".priority-select").forEach(select => {
 	select.addEventListener("change", async () => {
 		const message = select.parentElement.querySelector(".priority-message");

@@ -25,7 +25,7 @@ flowchart TD
 
 * **Network Perimeter & IIS Front End (`192.168.1.102:80`):** Hosted as an isolated IIS sub-application (`/jobs/`) so existing websites run undisturbed. IIS `Web-IP-Security` restricts access to loopback and your `192.168.1.0/24` subnet (returning `403.6 Forbidden` to public internet traffic), while URL Rewrite + ARR redirect `/jobs` to `/jobs/` and proxy requests internally to port `5000`.
 * **Application Service Layer (`BRSJobsWeb` on Loopback Port `5000`):** Managed as an auto-starting Windows Service via NSSM using QGIS's Python 3.7 runtime with explicit `PYTHONHOME` and `PYTHONPATH` variables. Waitress serves concurrent intranet requests to `WebTableViewer.py` (Flask), which renders the dark-mode Jinja2 template (`templates/index.html`) and processes inline JSON updates via relative `fetch("update")` calls.
-* **Data Layer (`192.168.1.101:5432`):** Connects via `psycopg2` to `BRS_GIS_PRD` or `BRS_GIS_DEV` as `postgres`, querying active rows (`WHERE active IS TRUE ORDER BY job_no DESC`) and updating individual checkboxes or dates via parameterized `UPDATE brs_jobs SET <col> = %s WHERE sid = %s` queries.
+* **Data Layer (`192.168.1.101:5432`):** Connects via `psycopg2` to `BRS_GIS_PRD` or `BRS_GIS_DEV` as `postgres`, querying active rows in priority order and updating individual checkboxes or dates via parameterized `UPDATE brs_jobs SET <col> = %s WHERE sid = %s` queries.
 
 ---
 
@@ -35,7 +35,7 @@ Ensure the target database (`BRS_GIS_PRD` or `BRS_GIS_DEV`) contains the `brs_jo
 
 ### Priority Page Notes
 
-On both the active tracker and priority page, clicking a row or focusing a control highlights that row. The active tracker's saved workflow cell highlights remain visible independently of the selected row.
+On both the active tracker and priority page, clicking a row or focusing a control highlights that row. Click a job number to open the corresponding job on the other page, selected and in view. The tracker displays priority with the same color ramp immediately after job number; change it on the Priority page. The active tracker's saved workflow cell highlights remain visible independently of the selected row.
 
 The priority page requires a `priority` integer column and a `notes` text column on `brs_jobs`. If the notes column does not already exist, run `jobs\migrations\add_job_notes.sql` against the target database. The application database user needs permission to read and update both columns. Restart or redeploy the application after updating its files. The page opens sorted by priority ascending, with level 1 first, other legacy priority values after levels 1–20, and unassigned jobs last. Click a row to highlight it, or click a column heading to sort; click the same heading again to reverse the order. The Notes heading sorts by the stored note text, and empty values appear last. Select **Unassigned** or a priority level from 1 to 20 in the priority dropdown; changes save immediately. The color ramp runs from red (1) through orange and yellow to green (20); unassigned and other existing values are neutral. Existing priority numbers are not renumbered. On the priority page, click **Notes** for a job. Add text in **New note** and select **Save** to place it above previous notes with a short date and time in the application server's local time zone. The saved notes appear immediately; select **Close** when finished. Previous notes are read-only and retain their order. Notes are shared by users of that database.
 
@@ -101,7 +101,7 @@ DB_CONFIG = {
 
 SQL_QUERY = """
     SELECT
-        sid, start_date, job_no, rev_no, client_name,
+        sid, start_date, job_no, priority, rev_no, client_name,
         primary_contact AS owner, locus_addr, town,
         is_there_a_deadline, active, drone, schedule_chris,
         res_dept, field_work, cad, res_dept_2, chris_2nd_visit,
@@ -111,7 +111,11 @@ SQL_QUERY = """
         three_copies, file_w_registry, date_file_closed
     FROM brs_jobs
     WHERE active IS TRUE
-    ORDER BY job_no DESC;
+    ORDER BY
+        CASE WHEN priority BETWEEN 1 AND 20 THEN 0 WHEN priority IS NULL THEN 2 ELSE 1 END,
+        CASE WHEN priority BETWEEN 1 AND 20 THEN priority END ASC,
+        CASE WHEN priority IS NOT NULL AND priority NOT BETWEEN 1 AND 20 THEN priority END ASC,
+        job_no DESC;
 """
 
 BOOLEAN_FIELDS = {

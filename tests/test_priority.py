@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import unittest
 from unittest.mock import MagicMock, mock_open, patch
+from urllib.parse import urljoin
 
 import flask
 import psycopg2.pool
@@ -60,6 +61,7 @@ class PriorityPageTests(unittest.TestCase):
         self.assertIn('<textarea id="new-note" rows="5"></textarea>', html)
         self.assertIn('data-original="0"', html)
         self.assertIn('<option value="0" data-legacy selected>Current: 0</option>', html)
+        self.assertIn('<td class="job-col"><a href="./?job=7">123</a></td>', html)
         self.assertIn('<td data-sort-value="cad"><span class="status-badge col-pink">CAD</span></td>', html)
         self.assertEqual(json.loads(unescape(re.search(r'data-notes="([^"]*)"', html).group(1))), notes)
         query = self.cursor.execute.call_args.args[0]
@@ -67,6 +69,16 @@ class PriorityPageTests(unittest.TestCase):
         self.assertIn("WHERE active IS TRUE", query)
         self.assertIn("WHEN priority BETWEEN 1 AND 20 THEN 0", query)
         self.assertIn("WHEN priority IS NULL THEN 2", query)
+
+    def test_priority_link_respects_application_mount_path(self):
+        self.cursor.fetchall.return_value = [{"sid": 7, "job_no": "123", "priority": 1,
+                                               "client_name": "Client", "status": None, "notes": ""}]
+        response = self.client.get("/priority")
+        html = response.get_data(as_text=True)
+        href = unescape(re.search(r'<td class="job-col"><a href="([^"]+)"', html).group(1))
+        self.assertEqual(urljoin('http://192.168.1.102/jobs.dev/priority', href),
+                         'http://192.168.1.102/jobs.dev/?job=7')
+        self.assertEqual(urljoin('http://localhost/priority', href), 'http://localhost/?job=7')
 
     def test_status_colors_match_tracker_and_empty_status(self):
         colors = {
@@ -91,13 +103,34 @@ class PriorityPageTests(unittest.TestCase):
     def test_active_tracker_keeps_shared_workflow_columns(self):
         with self.module.app.test_request_context():
             row = {field: False for field in self.module.BOOLEAN_FIELDS}
-            row.update(sid=1, job_no="123", client_name="Client", rev_no=None, owner=None, locus_addr=None, town=None,
+            row.update(sid=1, job_no="123", priority=10, client_name="Client", rev_no=None, owner=None, locus_addr=None, town=None,
                        start_date=None, is_there_a_deadline=None, date_file_closed=None, highlighted_col="cad")
             html = self.module.render_template("index.html", rows=[row], error=None, **self.module.get_env_context())
+        self.assertIn('<a href="priority?job=1">123</a>', html)
+        self.assertIn('<span class="priority-select priority-badge" data-level="10">10</span>', html)
+        self.assertLess(html.index('>Job No</th>'), html.index('>Priority</th>'))
+        self.assertLess(html.index('>Priority</th>'), html.index('>Client Name</th>'))
+        self.assertIn('priority', self.module.SQL_QUERY)
+        self.assertIn('WHEN priority BETWEEN 1 AND 20 THEN 0', self.module.SQL_QUERY)
+        self.assertIn('WHEN priority IS NULL THEN 2', self.module.SQL_QUERY)
+        self.assertIn('CASE WHEN priority BETWEEN 1 AND 20 THEN priority END ASC', self.module.SQL_QUERY)
+        self.assertIn('class="sticky-col-2 sortable sort-asc" aria-sort="ascending"', html)
         self.assertIn('center check-cell col-pink highlighted', html)
         self.assertIn('data-col="cad"', html)
         self.assertIn('center check-cell col-green', html)
         self.assertEqual(html.count('class="center check-cell '), len(self.module.BOOLEAN_FIELDS))
+
+    def test_tracker_link_and_unassigned_priority_under_mount_path(self):
+        row = {field: False for field in self.module.BOOLEAN_FIELDS}
+        row.update(sid=7, job_no="123", priority=None, client_name="Client", rev_no=None, owner=None, locus_addr=None, town=None,
+                   start_date=None, is_there_a_deadline=None, date_file_closed=None, highlighted_col=None)
+        self.cursor.fetchall.return_value = [row]
+        html = self.client.get("/").get_data(as_text=True)
+        href = unescape(re.search(r'<td class="mono job-col sticky-col-1"><a href="([^"]+)"', html).group(1))
+        self.assertEqual(urljoin('http://192.168.1.102/jobs.dev/', href),
+                         'http://192.168.1.102/jobs.dev/priority?job=7')
+        self.assertEqual(urljoin('http://localhost/', href), 'http://localhost/priority?job=7')
+        self.assertIn('<span class="priority-select priority-badge" data-level=""></span>', html)
 
     def test_tracker_and_priority_share_selected_row_style(self):
         css = (MODULE_PATH.parent / "static" / "style.css").read_text(encoding="utf-8")

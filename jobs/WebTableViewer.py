@@ -88,7 +88,7 @@ def get_env_context():
 
 SQL_QUERY = """
     SELECT
-        sid, start_date, job_no, rev_no, client_name,
+        sid, start_date, job_no, priority, rev_no, client_name,
         owner, locus_addr, town,
         is_there_a_deadline, active, drone, wetlands, schedule_chris,
         res_dept, field_work, cad, res_dept_2, chris_2nd_visit,
@@ -99,7 +99,15 @@ SQL_QUERY = """
         highlighted_col
     FROM brs_jobs
     WHERE active IS TRUE
-    ORDER BY job_no DESC;
+    ORDER BY
+        CASE
+            WHEN priority BETWEEN 1 AND 20 THEN 0
+            WHEN priority IS NULL THEN 2
+            ELSE 1
+        END,
+        CASE WHEN priority BETWEEN 1 AND 20 THEN priority END ASC,
+        CASE WHEN priority IS NOT NULL AND priority NOT BETWEEN 1 AND 20 THEN priority END ASC,
+        job_no DESC;
 """
 
 BOOLEAN_FIELDS = {

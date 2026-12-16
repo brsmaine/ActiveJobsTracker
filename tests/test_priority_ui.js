@@ -43,6 +43,8 @@ const table = {
 function makeRow(job, priority, status, client, notes) {
 	const row = new Element();
 	row.row = row;
+	row.dataset.sid = job;
+	row.scrollIntoView = options => { row.scrollOptions = options; };
 	const select = new Element();
 	select.dataset.original = priority;
 	select.dataset.level = Number(priority) >= 1 && Number(priority) <= 20 ? priority : "";
@@ -89,13 +91,15 @@ const document = {
 };
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", "jobs", "static", "priority.js"), "utf8"), {
 	document, fetch: async (url, options) => { lastRequest = { url, body: JSON.parse(options.body) }; return response; },
-	window: { confirm: () => confirmDiscard }, console
+	window: { location: { search: "?job=10" }, confirm: () => confirmDiscard }, URLSearchParams, console
 });
 const jobs = () => tbody.rows.map(row => row.cells[0].textContent).join(",");
 
 async function run() {
 	assert.strictEqual(jobs(), "2,3,10");
 	assert.strictEqual(buttons[1].header.attributes["aria-sort"], "ascending");
+	assert(rowA.classes.has("row-selected"));
+	assert.strictEqual(rowA.scrollOptions.block, "center");
 	tbody.listeners.click({ target: rowB.select });
 	assert(rowB.classes.has("row-selected"));
 	tbody.listeners.focusin({ target: rowA.select });
@@ -183,6 +187,13 @@ async function run() {
 	confirmDiscard = true;
 	elements["notes-close"].listeners.click();
 	assert.strictEqual(elements["notes-dialog"].open, false);
+	elements["linked-job-error"] = new Element();
+	vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", "jobs", "static", "priority.js"), "utf8"), {
+		document, fetch: async () => response,
+		window: { location: { search: "?job=999" }, confirm: () => true }, URLSearchParams, console
+	});
+	assert.strictEqual(elements["linked-job-error"].hidden, false);
+	assert.match(elements["linked-job-error"].textContent, /not available/);
 	console.log("Priority UI selection, sorting, and notes save/close checks passed");
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });
