@@ -6,7 +6,7 @@
     <title>Priority Jobs ({{ env_label }})</title>
     <link rel="stylesheet" href="static/style.css">
 </head>
-<body>
+<body data-server-time="{{ server_time if server_time is not none else '' }}">
     <div class="header-bar">
         <div class="title-group">
             <div>
@@ -63,7 +63,7 @@
                             <td>{{ row['folder_name'] or '' }}</td>
                             <td>{{ row['primary_contact'] or '' }}</td>
                             {% set has_notes = (row['notes'] or '')|trim %}
-                            <td><button type="button" class="filter-btn notes-button{% if has_notes %} has-notes{% endif %}" aria-label="Notes for job {{ row['job_no'] }}: {{ 'notes exist' if has_notes else 'no notes' }}" data-sid="{{ row['sid'] }}" data-job-no="{{ row['job_no'] }}" data-notes="{{ (row['notes'] or '')|tojson|forceescape }}">Notes</button></td>
+                            <td><button type="button" class="filter-btn notes-button" aria-label="Notes for job {{ row['job_no'] }}: {{ 'note age unknown' if has_notes else 'no notes' }}" data-sid="{{ row['sid'] }}" data-job-no="{{ row['job_no'] }}" data-notes="{{ (row['notes'] or '')|tojson|forceescape }}" data-note-timestamp="{{ row['note_timestamp'] if row['note_timestamp'] is not none else '' }}">Notes</button></td>
                         </tr>
                     {% endfor %}
                 </tbody>

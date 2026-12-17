@@ -66,7 +66,8 @@ class PriorityPageTests(unittest.TestCase):
         self.assertIn('<option value="0" data-legacy selected>Current: 0</option>', html)
         self.assertIn('<td class="job-col"><a href="./?job=7">123</a></td>', html)
         self.assertIn('<td data-sort-value="cad"><span class="status-badge col-pink">CAD</span></td>', html)
-        self.assertIn('class="filter-btn notes-button has-notes" aria-label="Notes for job 123: notes exist"', html)
+        self.assertIn('class="filter-btn notes-button" aria-label="Notes for job 123: note age unknown"', html)
+        self.assertIn('data-note-timestamp=""', html)
         self.assertEqual(json.loads(unescape(re.search(r'data-notes="([^"]*)"', html).group(1))), notes)
         query = self.cursor.execute.call_args.args[0]
         self.assertIn("priority", query)
@@ -83,7 +84,19 @@ class PriorityPageTests(unittest.TestCase):
                                                        "status": None, "notes": notes}]
                 html = self.client.get('/priority').get_data(as_text=True)
                 self.assertIn('class="filter-btn notes-button" aria-label="Notes for job 123: no notes"', html)
-                self.assertNotIn('notes-button has-notes', html)
+                self.assertIn('data-note-timestamp=""', html)
+
+    def test_note_timestamp_uses_latest_valid_app_timestamp(self):
+        notes = ('[12/01/26 10:00 AM] Old\n\n[12/16/26 11:30 PM] New\n'
+                 '[02/30/26 10:00 AM] Invalid\n[12/15/26 09:00 AM] Previous')
+        expected = datetime(2026, 12, 16, 23, 30).timestamp()
+        self.assertEqual(self.module.latest_note_timestamp(notes), expected)
+        self.assertIsNone(self.module.latest_note_timestamp('Legacy note with no date'))
+        self.assertIsNone(self.module.latest_note_timestamp('[02/30/26 10:00 AM] Bad date'))
+        self.cursor.fetchall.return_value = [{"sid": 7, "job_no": "123", "priority": None,
+                                               "status": None, "notes": notes}]
+        html = self.client.get('/priority').get_data(as_text=True)
+        self.assertIn(f'data-note-timestamp="{expected}"', html)
 
     def test_priority_link_respects_application_mount_path(self):
         self.cursor.fetchall.return_value = [{"sid": 7, "job_no": "123", "priority": 1,
@@ -169,13 +182,15 @@ class PriorityPageTests(unittest.TestCase):
 
     def test_tracker_and_priority_share_selected_row_style(self):
         css = (MODULE_PATH.parent / "static" / "style.css").read_text(encoding="utf-8")
-        self.assertRegex(css, r'#priority-table tbody tr\.row-selected td,\s*'
-                              r'#priority-table tbody tr\.row-selected:hover td,\s*'
-                              r'#jobs-table tbody tr\.row-selected td,\s*'
-                              r'#jobs-table tbody tr\.row-selected:hover td\s*'
-                              r'\{\s*background-color:\s*#51451b;')
+        self.assertRegex(css, r'tbody tr\.row-selected td\s*\{\s*'
+                              r'box-shadow:\s*inset 0 2px 0 #facc15, inset 0 -2px 0 #facc15;\s*\}')
+        self.assertIn('tbody tr.row-selected td:first-child', css)
+        self.assertIn('tbody tr.row-selected td:last-child', css)
+        self.assertNotIn('background-color: #51451b', css)
         self.assertIn('#jobs-table tbody tr.row-selected td.check-cell.highlighted', css)
         self.assertIn('inset 0 0 0 2px var(--highlight-border)', css)
+        self.assertNotIn('tr.row-selected .notes-button', css)
+        self.assertIn('.notes-button[data-recency="fresh"]::before', css)
 
     def test_priority_dropdown_values_and_selection(self):
         for priority in (None, 0, *range(1, 21), 21):
@@ -242,7 +257,7 @@ class PriorityPageTests(unittest.TestCase):
         self.conn.commit.assert_not_called()
 
     def test_new_note_gets_timestamp_and_preserves_existing_text(self):
-        with patch.object(self.module, "datetime") as clock:
+        with patch.object(self.module, "datetime", wraps=datetime) as clock:
             clock.now.return_value = datetime(2026, 12, 16, 10, 22)
             response = self.client.post("/notes", json={
                 "sid": 7, "original": "Old note", "existing": "Old note",
@@ -251,12 +266,14 @@ class PriorityPageTests(unittest.TestCase):
         expected = "[12/16/26 10:22 AM] First line\nSecond line\n\nOld note"
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.get_json()["notes"], expected)
+        self.assertEqual(response.get_json()["note_timestamp"], datetime(2026, 12, 16, 10, 22).timestamp())
+        self.assertEqual(response.get_json()["server_time"], datetime(2026, 12, 16, 10, 22).timestamp())
         self.assertEqual(self.cursor.execute.call_args.args[1], (expected, 7, "Old note"))
         self.assertIn("COALESCE(notes, '') = %s", self.cursor.execute.call_args.args[0])
         self.conn.commit.assert_called_once()
 
     def test_multiple_new_notes_are_newest_first(self):
-        with patch.object(self.module, "datetime") as clock:
+        with patch.object(self.module, "datetime", wraps=datetime) as clock:
             clock.now.return_value = datetime(2026, 12, 16, 10, 0)
             response = self.client.post("/notes", json={"sid": 7, "original": "Legacy", "existing": "Legacy", "new_note": "First"})
             previous = response.get_json()["notes"]
@@ -266,13 +283,13 @@ class PriorityPageTests(unittest.TestCase):
         self.assertEqual(self.cursor.execute.call_args.args[1][2], previous)
 
     def test_first_note_and_edit_only(self):
-        with patch.object(self.module, "datetime") as clock:
+        with patch.object(self.module, "datetime", wraps=datetime) as clock:
             clock.now.return_value = datetime(2026, 12, 16, 15, 5)
             response = self.client.post("/notes", json={"sid": 7, "original": "", "existing": "", "new_note": "New"})
             self.assertEqual(response.get_json()["notes"], "[12/16/26 03:05 PM] New")
             response = self.client.post("/notes", json={"sid": 7, "original": "Old", "existing": "Edited", "new_note": "  "})
             self.assertEqual(response.get_json()["notes"], "Edited")
-            clock.now.assert_called_once()
+            self.assertEqual(clock.now.call_count, 3)
 
     def test_notes_conflict_and_invalid_input(self):
         response = self.client.post("/notes", json={"sid": 7, "original": "", "existing": "", "new_note": None})

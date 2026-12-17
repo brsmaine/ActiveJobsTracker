@@ -12,6 +12,32 @@ let notesSaving = false;
 const priorityTable = document.getElementById("priority-table");
 let sortColumn = 1;
 let sortAscending = true;
+let serverClock = Number(document.body.dataset.serverTime) * 1000;
+let clockReference = Date.now();
+const noteRecencyLabels = {
+	empty: "no notes",
+	unknown: "note age unknown",
+	older: "older notes, 7 days or more",
+	recent: "recent notes, 1 to 7 days old",
+	fresh: "fresh notes, less than 24 hours old"
+};
+
+function updateNotesRecency(button) {
+	const notes = JSON.parse(button.dataset.notes);
+	const timestamp = button.dataset.noteTimestamp;
+	let recency = "empty";
+	if (notes.trim()) {
+		recency = "unknown";
+		if (timestamp && Number.isFinite(Number(timestamp)) && serverClock) {
+			const age = serverClock + (Date.now() - clockReference) - Number(timestamp) * 1000;
+			if (age >= 0) recency = age < 86400000 ? "fresh" : age < 604800000 ? "recent" : "older";
+		}
+	}
+	button.dataset.recency = recency;
+	const description = noteRecencyLabels[recency];
+	button.setAttribute("aria-label", `Notes for job ${button.dataset.jobNo}: ${description}`);
+	button.setAttribute("title", description);
+}
 
 function sortPriorityRows() {
 	if (!priorityTable || sortColumn === null) return;
@@ -20,12 +46,19 @@ function sortPriorityRows() {
 	const valueFor = row => {
 		const cell = row.cells[sortColumn];
 		if (sortColumn === 1) return cell.querySelector("select").dataset.original;
-		if (sortColumn === 5) return JSON.parse(cell.querySelector(".notes-button").dataset.notes).trim();
+		if (sortColumn === 5) return cell.querySelector(".notes-button").dataset.noteTimestamp || "";
 		return (cell.dataset.sortValue !== undefined ? cell.dataset.sortValue : cell.textContent).trim();
 	};
 	rows.sort((a, b) => {
 		const left = valueFor(a);
 		const right = valueFor(b);
+		if (sortColumn === 5) {
+			const leftValid = left !== "" && Number.isFinite(Number(left));
+			const rightValid = right !== "" && Number.isFinite(Number(right));
+			if (!leftValid || !rightValid) return leftValid ? -1 : rightValid ? 1 : 0;
+			const comparison = Number(left) - Number(right);
+			return sortAscending ? comparison : -comparison;
+		}
 		if (!left || !right) return left ? -1 : right ? 1 : 0;
 		let comparison;
 		if (sortColumn === 1) {
@@ -57,7 +90,7 @@ if (priorityTable) {
 	sortButtons.forEach(button => {
 		button.addEventListener("click", () => {
 			const column = Number(button.dataset.sortColumn);
-			sortAscending = sortColumn === column ? !sortAscending : true;
+			sortAscending = sortColumn === column ? !sortAscending : column !== 5;
 			sortColumn = column;
 			priorityTable.querySelectorAll("thead th").forEach(header => {
 				header.classList.remove("sort-asc", "sort-desc");
@@ -127,7 +160,9 @@ document.querySelectorAll(".priority-select").forEach(select => {
 	});
 });
 
-document.querySelectorAll(".notes-button").forEach(button => {
+const notesButtons = document.querySelectorAll(".notes-button");
+notesButtons.forEach(button => {
+	updateNotesRecency(button);
 	button.addEventListener("click", () => {
 		currentNotesButton = button;
 		notesTitle.textContent = `Notes for job ${button.dataset.jobNo}`;
@@ -139,6 +174,7 @@ document.querySelectorAll(".notes-button").forEach(button => {
 		newNote.focus();
 	});
 });
+setInterval(() => notesButtons.forEach(updateNotesRecency), 60000);
 
 function closeNotes() {
 	const original = JSON.parse(currentNotesButton.dataset.notes);
@@ -180,9 +216,10 @@ notesForm.addEventListener("submit", async event => {
 			throw new Error(result.error || `Save failed (HTTP ${response.status})`);
 		}
 		currentNotesButton.dataset.notes = JSON.stringify(result.notes);
-		const hasNotes = Boolean(result.notes.trim());
-		currentNotesButton.classList.toggle("has-notes", hasNotes);
-		currentNotesButton.setAttribute("aria-label", `Notes for job ${currentNotesButton.dataset.jobNo}: ${hasNotes ? "notes exist" : "no notes"}`);
+		currentNotesButton.dataset.noteTimestamp = result.note_timestamp == null ? "" : String(result.note_timestamp);
+		serverClock = result.server_time * 1000;
+		clockReference = Date.now();
+		notesButtons.forEach(updateNotesRecency);
 		notesText.value = result.notes;
 		newNote.value = "";
 		notesStatus.textContent = "Saved";

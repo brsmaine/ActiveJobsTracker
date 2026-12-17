@@ -1,5 +1,6 @@
 import os
 import json
+import re
 from contextlib import contextmanager
 from datetime import datetime
 from flask import Flask, render_template, request, jsonify
@@ -122,6 +123,17 @@ DATE_FIELDS = {"start_date", "is_there_a_deadline", "date_file_closed"}
 TEXT_FIELDS = {"owner"}
 ALLOWED_UPDATE_FIELDS = BOOLEAN_FIELDS | DATE_FIELDS | TEXT_FIELDS | {"highlighted_col", "notes"}
 PRIORITY_LEVELS = tuple(range(1, 21))
+NOTE_TIMESTAMP_PATTERN = re.compile(r"(?m)^\[(\d{2}/\d{2}/\d{2} \d{2}:\d{2} (?:AM|PM))\] ")
+
+
+def latest_note_timestamp(notes):
+    timestamps = []
+    for match in NOTE_TIMESTAMP_PATTERN.finditer(notes or ""):
+        try:
+            timestamps.append(datetime.strptime(match.group(1), "%m/%d/%y %I:%M %p").timestamp())
+        except ValueError:
+            continue
+    return max(timestamps) if timestamps else None
 
 
 def serialize_row(row):
@@ -172,9 +184,12 @@ def priority_page():
             except Exception:
                 conn.rollback()
                 raise
-        return render_template("priority.html", rows=rows, error=None, priority_levels=PRIORITY_LEVELS, **env_ctx)
+        server_time = datetime.now().timestamp()
+        for row in rows:
+            row['note_timestamp'] = latest_note_timestamp(row.get('notes'))
+        return render_template("priority.html", rows=rows, error=None, priority_levels=PRIORITY_LEVELS, server_time=server_time, **env_ctx)
     except Exception as e:
-        return render_template("priority.html", rows=[], error=str(e), priority_levels=PRIORITY_LEVELS, **env_ctx)
+        return render_template("priority.html", rows=[], error=str(e), priority_levels=PRIORITY_LEVELS, server_time=None, **env_ctx)
 
 
 @app.route("/api/jobs", methods=["GET"])
@@ -259,7 +274,9 @@ def save_notes():
                         conn.rollback()
                         return jsonify({"success": False, "error": "Notes changed or the job no longer exists. Reload the page before saving."}), 409
                     conn.commit()
-                return jsonify({"success": True, "notes": notes})
+                return jsonify({"success": True, "notes": notes,
+                                "note_timestamp": latest_note_timestamp(notes),
+                                "server_time": datetime.now().timestamp()})
             except Exception as e:
                 conn.rollback()
                 return jsonify({"success": False, "error": str(e)}), 500

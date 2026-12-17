@@ -562,12 +562,30 @@ input[type="date"].overdue-deadline {
 }
 #new-note { min-height: 6rem; }
 #notes-error { color: #fca5a5; }
-.notes-button.has-notes,
-.notes-button.has-notes:hover {
-    background-color: #fbbf24;
+.notes-button[data-recency="older"],
+.notes-button[data-recency="older"]:hover { border-color: #d97706; }
+.notes-button[data-recency="recent"],
+.notes-button[data-recency="recent"]:hover {
     border-color: #fbbf24;
-    color: #1c1917;
+    background-color: rgba(251, 191, 36, 0.12);
 }
+.notes-button[data-recency="fresh"],
+.notes-button[data-recency="fresh"]:hover {
+    border-color: #fde047;
+    background-color: rgba(253, 224, 71, 0.2);
+    box-shadow: 0 0 12px rgba(253, 224, 71, 0.35);
+}
+.notes-button[data-recency="fresh"]::before {
+    content: "";
+    display: inline-block;
+    width: 0.45rem;
+    height: 0.45rem;
+    margin-right: 0.4rem;
+    border-radius: 50%;
+    background-color: #fde047;
+}
+.notes-button[data-recency="unknown"],
+.notes-button[data-recency="unknown"]:hover { border-style: dashed; }
 .status-badge {
     display: inline-block;
     padding: 0.2rem 0.45rem;
@@ -617,7 +635,3 @@ input[type="date"].overdue-deadline {
     text-transform: inherit;
     cursor: pointer;
 }
-#priority-table tbody tr.row-selected td,
-#priority-table tbody tr.row-selected:hover td,
-#jobs-table tbody tr.row-selected td,
-#jobs-table tbody tr.row-selected:hover td { background-color: #51451b; }

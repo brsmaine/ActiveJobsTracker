@@ -87,19 +87,41 @@ elements["new-note"].focus = () => {};
 let response = { ok: true, status: 200, json: async () => ({ success: true }) };
 let lastRequest;
 let confirmDiscard = false;
+let now = 1800000000000;
+let refreshRecency;
 const document = {
+	body: { dataset: { serverTime: String(now / 1000) } },
 	getElementById: id => id === "priority-table" ? table : elements[id],
 	querySelectorAll: selector => selector === ".priority-select" ? tbody.rows.map(row => row.select) : tbody.rows.map(row => row.noteButton)
 };
-vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", "jobs", "static", "priority.js"), "utf8"), {
+const context = vm.createContext({
 	document, fetch: async (url, options) => { lastRequest = { url, body: JSON.parse(options.body) }; return response; },
-	window: { location: { search: "?job=10" }, confirm: () => confirmDiscard }, URLSearchParams, console
+	window: { location: { search: "?job=10" }, confirm: () => confirmDiscard }, URLSearchParams, console,
+	Date: { now: () => now }, setInterval: callback => { refreshRecency = callback; }
 });
+vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "jobs", "static", "priority.js"), "utf8"), context);
 const jobs = () => tbody.rows.map(row => row.cells[0].textContent).join(",");
 
 async function run() {
 	assert.strictEqual(jobs(), "2,3,10");
 	assert.strictEqual(buttons[1].header.attributes["aria-sort"], "ascending");
+	assert.strictEqual(rowA.noteButton.dataset.recency, "empty");
+	assert.strictEqual(rowB.noteButton.dataset.recency, "unknown");
+	rowB.noteButton.dataset.noteTimestamp = String((now - 86400000 + 1) / 1000);
+	refreshRecency();
+	assert.strictEqual(rowB.noteButton.dataset.recency, "fresh");
+	now += 1;
+	refreshRecency();
+	assert.strictEqual(rowB.noteButton.dataset.recency, "recent");
+	now += 6 * 86400000 - 1;
+	refreshRecency();
+	assert.strictEqual(rowB.noteButton.dataset.recency, "recent");
+	now += 1;
+	refreshRecency();
+	assert.strictEqual(rowB.noteButton.dataset.recency, "older");
+	rowB.noteButton.dataset.noteTimestamp = String((now + 1000) / 1000);
+	refreshRecency();
+	assert.strictEqual(rowB.noteButton.dataset.recency, "unknown");
 	assert(rowA.classes.has("row-selected"));
 	assert.strictEqual(rowA.scrollOptions.block, "center");
 	tbody.listeners.click({ target: rowB.select });
@@ -153,17 +175,27 @@ async function run() {
 	assert.strictEqual(jobs(), "2,3,10");
 	buttons[4].listeners.click();
 	assert.strictEqual(jobs(), "2,3,10");
+	rowB.noteButton.dataset.noteTimestamp = String((now - 10 * 86400000) / 1000);
+	rowC.noteButton.dataset.noteTimestamp = String((now - 2 * 86400000) / 1000);
+	const undated = makeRow("4", "", "", "", "", "Legacy note");
+	const invalid = makeRow("5", "", "", "", "", "Invalid timestamp");
+	invalid.noteButton.dataset.noteTimestamp = "invalid";
+	tbody.rows.push(undated, invalid);
 	buttons[5].listeners.click();
-	assert.strictEqual(jobs(), "3,2,10");
+	assert.strictEqual(jobs(), "3,2,10,4,5");
+	assert.strictEqual(buttons[5].header.attributes["aria-sort"], "descending");
 	buttons[5].listeners.click();
-	assert.strictEqual(jobs(), "2,3,10");
+	assert.strictEqual(jobs(), "2,3,10,4,5");
+	assert.strictEqual(buttons[5].header.attributes["aria-sort"], "ascending");
+	tbody.rows.splice(tbody.rows.indexOf(undated), 1);
+	tbody.rows.splice(tbody.rows.indexOf(invalid), 1);
 
 	rowB.noteButton.dataset.sid = "2";
 	rowB.noteButton.listeners.click();
 	assert.strictEqual(elements["notes-dialog"].open, true);
 	assert.strictEqual(elements["notes-text"].value, "Zebra");
 	elements["new-note"].value = "First";
-	response = { ok: true, status: 200, json: async () => ({ success: true, notes: "[time] First\n\nZebra" }) };
+	response = { ok: true, status: 200, json: async () => ({ success: true, notes: "[time] First\n\nZebra", note_timestamp: now / 1000, server_time: now / 1000 }) };
 	await elements["notes-form"].listeners.submit({ preventDefault() {} });
 	assert.strictEqual(lastRequest.body.original, "Zebra");
 	assert.strictEqual(elements["notes-dialog"].open, true);
@@ -182,7 +214,7 @@ async function run() {
 	assert.strictEqual(elements["notes-text"].readOnly, true);
 	assert.strictEqual(elements["new-note"].readOnly, false);
 	assert.match(elements["notes-error"].textContent, /failure/);
-	response = { ok: true, status: 200, json: async () => ({ success: true, notes: "[time] Second\n\n[time] First\n\nZebra" }) };
+	response = { ok: true, status: 200, json: async () => ({ success: true, notes: "[time] Second\n\n[time] First\n\nZebra", note_timestamp: now / 1000, server_time: now / 1000 }) };
 	await elements["notes-form"].listeners.submit({ preventDefault() {} });
 	assert.strictEqual(lastRequest.body.original, "[time] First\n\nZebra");
 	assert.strictEqual(elements["notes-text"].value, "[time] Second\n\n[time] First\n\nZebra");
@@ -196,24 +228,25 @@ async function run() {
 
 	rowA.noteButton.dataset.sid = "10";
 	rowA.noteButton.listeners.click();
-	assert(!rowA.noteButton.classes.has("has-notes"));
+	assert.strictEqual(rowA.noteButton.dataset.recency, "empty");
 	elements["new-note"].value = "First note";
 	response = { ok: false, status: 500, json: async () => ({ success: false, error: "failure" }) };
 	await elements["notes-form"].listeners.submit({ preventDefault() {} });
-	assert(!rowA.noteButton.classes.has("has-notes"));
-	response = { ok: true, status: 200, json: async () => ({ success: true, notes: "[time] First note" }) };
+	assert.strictEqual(rowA.noteButton.dataset.recency, "empty");
+	response = { ok: true, status: 200, json: async () => ({ success: true, notes: "[time] First note", note_timestamp: now / 1000, server_time: now / 1000 }) };
 	await elements["notes-form"].listeners.submit({ preventDefault() {} });
-	assert(rowA.noteButton.classes.has("has-notes"));
-	assert.strictEqual(rowA.noteButton.attributes["aria-label"], "Notes for job 10: notes exist");
-	response = { ok: true, status: 200, json: async () => ({ success: true, notes: "  " }) };
+	assert.strictEqual(rowA.noteButton.dataset.recency, "fresh");
+	assert.strictEqual(rowA.noteButton.attributes["aria-label"], "Notes for job 10: fresh notes, less than 24 hours old");
+	response = { ok: true, status: 200, json: async () => ({ success: true, notes: "  ", note_timestamp: null, server_time: now / 1000 }) };
 	await elements["notes-form"].listeners.submit({ preventDefault() {} });
-	assert(!rowA.noteButton.classes.has("has-notes"));
+	assert.strictEqual(rowA.noteButton.dataset.recency, "empty");
 	assert.strictEqual(rowA.noteButton.attributes["aria-label"], "Notes for job 10: no notes");
 
 	elements["linked-job-error"] = new Element();
 	vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", "jobs", "static", "priority.js"), "utf8"), {
 		document, fetch: async () => response,
-		window: { location: { search: "?job=999" }, confirm: () => true }, URLSearchParams, console
+		window: { location: { search: "?job=999" }, confirm: () => true }, URLSearchParams, console,
+		Date: { now: () => now }, setInterval: () => {}
 	});
 	assert.strictEqual(elements["linked-job-error"].hidden, false);
 	assert.match(elements["linked-job-error"].textContent, /not available/);
