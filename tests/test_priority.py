@@ -48,27 +48,42 @@ class PriorityPageTests(unittest.TestCase):
 
     def test_priority_rows_and_multiline_notes(self):
         notes = 'First line\n<note> "quoted"'
-        self.cursor.fetchall.return_value = [{"sid": 7, "job_no": "123", "priority": 0, "client_name": "Client", "status": "cad", "notes": notes}]
+        self.cursor.fetchall.return_value = [{"sid": 7, "job_no": "123", "priority": 0, "primary_contact": "Contact", "folder_name": "Folder A", "client_name": "Different client", "status": "cad", "notes": notes}]
         response = self.client.get("/priority")
         self.assertEqual(response.status_code, 200)
         html = response.get_data(as_text=True)
         self.assertLess(html.index('data-sort-column="0">job_no'), html.index('data-sort-column="1">priority'))
         self.assertLess(html.index('data-sort-column="1">priority'), html.index('data-sort-column="2">Status'))
-        self.assertLess(html.index('data-sort-column="2">Status'), html.index('data-sort-column="3">client_name'))
+        self.assertLess(html.index('data-sort-column="2">Status'), html.index('data-sort-column="3">folder_name'))
+        self.assertLess(html.index('data-sort-column="3">folder_name'), html.index('data-sort-column="4">primary_contact'))
+        self.assertLess(html.index('<td>Folder A</td>'), html.index('<td>Contact</td>'))
+        self.assertNotIn('Different client', html)
         self.assertIn('class="sortable sort-asc" scope="col" aria-sort="ascending"', html)
-        self.assertIn('data-sort-column="4">Notes', html)
+        self.assertIn('data-sort-column="5">Notes', html)
         self.assertIn('<textarea id="notes-text" rows="8" readonly></textarea>', html)
         self.assertIn('<textarea id="new-note" rows="5"></textarea>', html)
         self.assertIn('data-original="0"', html)
         self.assertIn('<option value="0" data-legacy selected>Current: 0</option>', html)
         self.assertIn('<td class="job-col"><a href="./?job=7">123</a></td>', html)
         self.assertIn('<td data-sort-value="cad"><span class="status-badge col-pink">CAD</span></td>', html)
+        self.assertIn('class="filter-btn notes-button has-notes" aria-label="Notes for job 123: notes exist"', html)
         self.assertEqual(json.loads(unescape(re.search(r'data-notes="([^"]*)"', html).group(1))), notes)
         query = self.cursor.execute.call_args.args[0]
         self.assertIn("priority", query)
+        self.assertIn("primary_contact", query)
+        self.assertIn("folder_name", query)
         self.assertIn("WHERE active IS TRUE", query)
         self.assertIn("WHEN priority BETWEEN 1 AND 20 THEN 0", query)
         self.assertIn("WHEN priority IS NULL THEN 2", query)
+
+    def test_notes_indicator_ignores_empty_and_whitespace_notes(self):
+        for notes in (None, '', '  \n  '):
+            with self.subTest(notes=notes):
+                self.cursor.fetchall.return_value = [{"sid": 7, "job_no": "123", "priority": None,
+                                                       "status": None, "notes": notes}]
+                html = self.client.get('/priority').get_data(as_text=True)
+                self.assertIn('class="filter-btn notes-button" aria-label="Notes for job 123: no notes"', html)
+                self.assertNotIn('notes-button has-notes', html)
 
     def test_priority_link_respects_application_mount_path(self):
         self.cursor.fetchall.return_value = [{"sid": 7, "job_no": "123", "priority": 1,
@@ -103,13 +118,22 @@ class PriorityPageTests(unittest.TestCase):
     def test_active_tracker_keeps_shared_workflow_columns(self):
         with self.module.app.test_request_context():
             row = {field: False for field in self.module.BOOLEAN_FIELDS}
-            row.update(sid=1, job_no="123", priority=10, client_name="Client", rev_no=None, owner=None, locus_addr=None, town=None,
+            row.update(sid=1, job_no="123", priority=10, primary_contact="Contact", folder_name="Folder A", client_name="Different client", rev_no=None, owner=None, locus_addr=None, town=None,
                        start_date=None, is_there_a_deadline=None, date_file_closed=None, highlighted_col="cad")
             html = self.module.render_template("index.html", rows=[row], error=None, **self.module.get_env_context())
         self.assertIn('<a href="priority?job=1">123</a>', html)
         self.assertIn('<span class="priority-select priority-badge" data-level="10">10</span>', html)
         self.assertLess(html.index('>Job No</th>'), html.index('>Priority</th>'))
-        self.assertLess(html.index('>Priority</th>'), html.index('>Client Name</th>'))
+        self.assertLess(html.index('>Priority</th>'), html.index('>Folder Name</th>'))
+        self.assertLess(html.index('>Folder Name</th>'), html.index('>Primary Contact</th>'))
+        self.assertLess(html.index('class="folder-col truncate-cell sticky-col-3">Folder A</td>'),
+                        html.index('class="client-col truncate-cell">Contact</td>'))
+        self.assertIn('data-search="123 Contact  Folder A ', html)
+        self.assertNotIn('>Owner</th>', html)
+        self.assertNotIn('owner-filter', html)
+        self.assertNotIn('Different client', html)
+        self.assertIn('folder_name', self.module.SQL_QUERY)
+        self.assertIn('primary_contact', self.module.SQL_QUERY)
         self.assertIn('priority', self.module.SQL_QUERY)
         self.assertIn('WHEN priority BETWEEN 1 AND 20 THEN 0', self.module.SQL_QUERY)
         self.assertIn('WHEN priority IS NULL THEN 2', self.module.SQL_QUERY)
@@ -122,7 +146,7 @@ class PriorityPageTests(unittest.TestCase):
 
     def test_tracker_link_and_unassigned_priority_under_mount_path(self):
         row = {field: False for field in self.module.BOOLEAN_FIELDS}
-        row.update(sid=7, job_no="123", priority=None, client_name="Client", rev_no=None, owner=None, locus_addr=None, town=None,
+        row.update(sid=7, job_no="123", priority=None, primary_contact=None, rev_no=None, owner=None, locus_addr=None, town=None,
                    start_date=None, is_there_a_deadline=None, date_file_closed=None, highlighted_col=None)
         self.cursor.fetchall.return_value = [row]
         html = self.client.get("/").get_data(as_text=True)
@@ -131,6 +155,17 @@ class PriorityPageTests(unittest.TestCase):
                          'http://192.168.1.102/jobs.dev/priority?job=7')
         self.assertEqual(urljoin('http://localhost/', href), 'http://localhost/priority?job=7')
         self.assertIn('<span class="priority-select priority-badge" data-level=""></span>', html)
+        self.assertIn('class="folder-col truncate-cell sticky-col-3"></td>', html)
+        self.assertIn('class="client-col truncate-cell"></td>', html)
+
+    def test_jobs_api_returns_primary_contact(self):
+        self.cursor.fetchall.return_value = [{"primary_contact": "Contact", "folder_name": "Folder A"}]
+        response = self.client.get('/api/jobs')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()['rows'][0]['primary_contact'], 'Contact')
+        self.assertEqual(response.get_json()['rows'][0]['folder_name'], 'Folder A')
+        self.assertIn('primary_contact', self.cursor.execute.call_args.args[0])
+        self.assertIn('folder_name', self.cursor.execute.call_args.args[0])
 
     def test_tracker_and_priority_share_selected_row_style(self):
         css = (MODULE_PATH.parent / "static" / "style.css").read_text(encoding="utf-8")

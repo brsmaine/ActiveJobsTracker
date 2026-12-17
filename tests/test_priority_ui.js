@@ -11,7 +11,8 @@ class Element {
 		this.classes = new Set();
 		this.classList = {
 			add: (...names) => names.forEach(name => this.classes.add(name)),
-			remove: (...names) => names.forEach(name => this.classes.delete(name))
+			remove: (...names) => names.forEach(name => this.classes.delete(name)),
+			toggle: (name, force) => force ? this.classes.add(name) : this.classes.delete(name)
 		};
 	}
 	addEventListener(name, callback) { this.listeners[name] = callback; }
@@ -29,7 +30,7 @@ tbody.appendChild = row => {
 	tbody.rows.push(row);
 };
 
-const buttons = Array.from({ length: 5 }, (_, index) => {
+const buttons = Array.from({ length: 6 }, (_, index) => {
 	const button = new Element();
 	button.dataset.sortColumn = String(index);
 	button.header = new Element();
@@ -40,7 +41,7 @@ const table = {
 	querySelectorAll: selector => selector === ".sort-button" ? buttons : buttons.map(button => button.header)
 };
 
-function makeRow(job, priority, status, client, notes) {
+function makeRow(job, priority, status, client, folder, notes) {
 	const row = new Element();
 	row.row = row;
 	row.dataset.sid = job;
@@ -64,15 +65,16 @@ function makeRow(job, priority, status, client, notes) {
 		{ textContent: job, dataset: {} },
 		{ querySelector: () => select },
 		{ textContent: status || "—", dataset: { sortValue: status } },
+		{ textContent: folder, dataset: {} },
 		{ textContent: client, dataset: {} },
 		{ querySelector: () => noteButton }
 	];
 	return row;
 }
 
-const rowA = makeRow("10", "", "", "Zulu", "");
-const rowB = makeRow("2", "1", "cad", "Alpha", "Zebra");
-const rowC = makeRow("3", "10", "field", "Beta", "Apple");
+const rowA = makeRow("10", "", "", "Zulu", "", "");
+const rowB = makeRow("2", "1", "cad", "Alpha", "Folder 10", "Zebra");
+const rowC = makeRow("3", "10", "field", "Beta", "Folder 2", "Apple");
 tbody.rows.push(rowA, rowB, rowC);
 const elements = {};
 for (const id of ["notes-dialog", "notes-form", "notes-text", "new-note", "notes-title", "notes-error", "notes-status", "notes-close", "notes-save"]) {
@@ -146,10 +148,14 @@ async function run() {
 	buttons[2].listeners.click();
 	assert.strictEqual(jobs(), "2,3,10");
 	buttons[3].listeners.click();
+	assert.strictEqual(jobs(), "3,2,10");
+	buttons[3].listeners.click();
 	assert.strictEqual(jobs(), "2,3,10");
 	buttons[4].listeners.click();
+	assert.strictEqual(jobs(), "2,3,10");
+	buttons[5].listeners.click();
 	assert.strictEqual(jobs(), "3,2,10");
-	buttons[4].listeners.click();
+	buttons[5].listeners.click();
 	assert.strictEqual(jobs(), "2,3,10");
 
 	rowB.noteButton.dataset.sid = "2";
@@ -187,6 +193,23 @@ async function run() {
 	confirmDiscard = true;
 	elements["notes-close"].listeners.click();
 	assert.strictEqual(elements["notes-dialog"].open, false);
+
+	rowA.noteButton.dataset.sid = "10";
+	rowA.noteButton.listeners.click();
+	assert(!rowA.noteButton.classes.has("has-notes"));
+	elements["new-note"].value = "First note";
+	response = { ok: false, status: 500, json: async () => ({ success: false, error: "failure" }) };
+	await elements["notes-form"].listeners.submit({ preventDefault() {} });
+	assert(!rowA.noteButton.classes.has("has-notes"));
+	response = { ok: true, status: 200, json: async () => ({ success: true, notes: "[time] First note" }) };
+	await elements["notes-form"].listeners.submit({ preventDefault() {} });
+	assert(rowA.noteButton.classes.has("has-notes"));
+	assert.strictEqual(rowA.noteButton.attributes["aria-label"], "Notes for job 10: notes exist");
+	response = { ok: true, status: 200, json: async () => ({ success: true, notes: "  " }) };
+	await elements["notes-form"].listeners.submit({ preventDefault() {} });
+	assert(!rowA.noteButton.classes.has("has-notes"));
+	assert.strictEqual(rowA.noteButton.attributes["aria-label"], "Notes for job 10: no notes");
+
 	elements["linked-job-error"] = new Element();
 	vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", "jobs", "static", "priority.js"), "utf8"), {
 		document, fetch: async () => response,

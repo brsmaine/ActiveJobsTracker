@@ -20,7 +20,7 @@ function sortPriorityRows() {
 	const valueFor = row => {
 		const cell = row.cells[sortColumn];
 		if (sortColumn === 1) return cell.querySelector("select").dataset.original;
-		if (sortColumn === 4) return JSON.parse(cell.querySelector(".notes-button").dataset.notes).trim();
+		if (sortColumn === 5) return JSON.parse(cell.querySelector(".notes-button").dataset.notes).trim();
 		return (cell.dataset.sortValue !== undefined ? cell.dataset.sortValue : cell.textContent).trim();
 	};
 	rows.sort((a, b) => {
@@ -180,10 +180,13 @@ notesForm.addEventListener("submit", async event => {
 			throw new Error(result.error || `Save failed (HTTP ${response.status})`);
 		}
 		currentNotesButton.dataset.notes = JSON.stringify(result.notes);
+		const hasNotes = Boolean(result.notes.trim());
+		currentNotesButton.classList.toggle("has-notes", hasNotes);
+		currentNotesButton.setAttribute("aria-label", `Notes for job ${currentNotesButton.dataset.jobNo}: ${hasNotes ? "notes exist" : "no notes"}`);
 		notesText.value = result.notes;
 		newNote.value = "";
 		notesStatus.textContent = "Saved";
-		if (sortColumn === 4) sortPriorityRows();
+		if (sortColumn === 5) sortPriorityRows();
 	} catch (error) {
 		notesStatus.textContent = "";
 		notesError.textContent = `Unable to save notes: ${error.message}`;

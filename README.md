@@ -101,8 +101,8 @@ DB_CONFIG = {
 
 SQL_QUERY = """
     SELECT
-        sid, start_date, job_no, priority, rev_no, client_name,
-        primary_contact AS owner, locus_addr, town,
+        sid, start_date, job_no, priority, rev_no, primary_contact,
+        folder_name, locus_addr, town,
         is_there_a_deadline, active, drone, schedule_chris,
         res_dept, field_work, cad, res_dept_2, chris_2nd_visit,
         cad_changes, review_by_nick, back_to_cad_or_research,

@@ -88,8 +88,8 @@ def get_env_context():
 
 SQL_QUERY = """
     SELECT
-        sid, start_date, job_no, priority, rev_no, client_name,
-        owner, locus_addr, town,
+        sid, start_date, job_no, priority, rev_no, primary_contact,
+        folder_name, locus_addr, town,
         is_there_a_deadline, active, drone, wetlands, schedule_chris,
         res_dept, field_work, cad, res_dept_2, chris_2nd_visit,
         cad_changes, review_by_nick, back_to_cad_or_research,
@@ -154,7 +154,7 @@ def priority_page():
                 with conn.cursor(cursor_factory=RealDictCursor) as cur:
                     cur.execute(
                         """
-                        SELECT sid, job_no, priority, client_name, highlighted_col AS status, notes
+                        SELECT sid, job_no, priority, primary_contact, folder_name, highlighted_col AS status, notes
                         FROM brs_jobs
                         WHERE active IS TRUE
                         ORDER BY

@@ -323,24 +323,7 @@ th.center, td.center { text-align: center; }
     letter-spacing: 0.04em;
 }
 
-/* Editable Owner Text Input */
-input[type="text"].owner-input {
-    background-color: #0f172a;
-    color: var(--text-primary);
-    border: 1px solid #334155;
-    border-radius: 5px;
-    padding: 4px 8px;
-    font-family: inherit;
-    font-size: 0.84rem;
-    width: 155px;
-    transition: border-color 0.15s ease, background-color 0.15s ease;
-}
-input[type="text"].owner-input:hover { border-color: #475569; }
-input[type="text"].owner-input:focus {
-    outline: none;
-    border-color: var(--accent);
-    background-color: #162033;
-}
+.folder-col { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
 
 /* Column Color Themes */
 th.col-green, .status-badge.col-green { background-color: #132a24; color: #34d399; }
@@ -579,6 +562,12 @@ input[type="date"].overdue-deadline {
 }
 #new-note { min-height: 6rem; }
 #notes-error { color: #fca5a5; }
+.notes-button.has-notes,
+.notes-button.has-notes:hover {
+    background-color: #fbbf24;
+    border-color: #fbbf24;
+    color: #1c1917;
+}
 .status-badge {
     display: inline-block;
     padding: 0.2rem 0.45rem;

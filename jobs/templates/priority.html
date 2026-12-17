@@ -36,8 +36,9 @@
                         <th class="sortable" scope="col"><button type="button" class="sort-button" data-sort-column="0">job_no</button></th>
                         <th class="sortable sort-asc" scope="col" aria-sort="ascending"><button type="button" class="sort-button" data-sort-column="1">priority</button></th>
                         <th class="sortable" scope="col"><button type="button" class="sort-button" data-sort-column="2">Status</button></th>
-                        <th class="sortable" scope="col"><button type="button" class="sort-button" data-sort-column="3">client_name</button></th>
-                        <th class="sortable" scope="col"><button type="button" class="sort-button" data-sort-column="4">Notes</button></th>
+                        <th class="sortable" scope="col"><button type="button" class="sort-button" data-sort-column="3">folder_name</button></th>
+                        <th class="sortable" scope="col"><button type="button" class="sort-button" data-sort-column="4">primary_contact</button></th>
+                        <th class="sortable" scope="col"><button type="button" class="sort-button" data-sort-column="5">Notes</button></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -59,8 +60,10 @@
                                 <span class="priority-message" role="status" aria-live="polite"></span>
                             </td>
                             <td data-sort-value="{{ row['status'] or '' }}">{% if row['status'] %}<span class="status-badge {{ status_colors.get(row['status'], '') }}">{{ row['status']|upper }}</span>{% else %}—{% endif %}</td>
-                            <td>{{ row['client_name'] or '' }}</td>
-                            <td><button type="button" class="filter-btn notes-button" data-sid="{{ row['sid'] }}" data-job-no="{{ row['job_no'] }}" data-notes="{{ (row['notes'] or '')|tojson|forceescape }}">Notes</button></td>
+                            <td>{{ row['folder_name'] or '' }}</td>
+                            <td>{{ row['primary_contact'] or '' }}</td>
+                            {% set has_notes = (row['notes'] or '')|trim %}
+                            <td><button type="button" class="filter-btn notes-button{% if has_notes %} has-notes{% endif %}" aria-label="Notes for job {{ row['job_no'] }}: {{ 'notes exist' if has_notes else 'no notes' }}" data-sid="{{ row['sid'] }}" data-job-no="{{ row['job_no'] }}" data-notes="{{ (row['notes'] or '')|tojson|forceescape }}">Notes</button></td>
                         </tr>
                     {% endfor %}
                 </tbody>

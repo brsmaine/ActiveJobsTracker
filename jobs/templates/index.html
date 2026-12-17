@@ -20,12 +20,9 @@
 
         <div class="controls-bar">
             <div class="search-wrapper">
-                <input type="text" id="search-input" placeholder="Search job, client, owner, town..." oninput="applyFilters()">
+                <input type="text" id="search-input" placeholder="Search job, contact, folder, town..." oninput="applyFilters()">
                 <button type="button" id="clear-search" onclick="clearSearch()" title="Clear search">&times;</button>
             </div>
-            <select id="owner-filter" class="owner-select" onchange="applyFilters()" title="Filter by Owner">
-                <option value="">All Owners</option>
-            </select>
             <a href="priority" class="filter-btn" style="text-decoration: none;">Priority</a>
             <button type="button" id="deadline-filter-btn" class="filter-btn" onclick="toggleDeadlineFilter()">Deadlines Only</button>
             <button type="button" id="overdue-filter-btn" class="filter-btn" onclick="toggleOverdueFilter()">Overdue Only</button>
@@ -51,10 +48,10 @@
                     <tr>
                         <th class="sticky-col-1" data-tip-title="Job Number" data-tip="Unique BRS project identifier.">Job No</th>
                         <th class="sticky-col-2 sortable sort-asc" aria-sort="ascending" data-tip-title="Priority" data-tip="Sorted ascending by default; edit priority on the Priority page.">Priority</th>
-                        <th class="sticky-col-3" data-tip-title="Client Name" data-tip="Primary client or billing entity for the survey project.">Client Name</th>
+                        <th class="sticky-col-3" data-tip-title="Folder Name" data-tip="Folder name associated with the job.">Folder Name</th>
                         <th data-tip-title="Start Date" data-tip="Date the job was opened and entered into active tracking.">Start Date</th>
                         <th data-tip-title="Revision" data-tip="Plan or job revision number.">Rev</th>
-                        <th data-tip-title="Job Owner / Lead" data-tip="Assigned BRS project manager or staff lead responsible for tracking.">Owner</th>
+                        <th data-tip-title="Primary Contact" data-tip="Primary contact for the survey project.">Primary Contact</th>
                         <th data-tip-title="Locus Address" data-tip="Physical street address or parcel location of the survey site.">Locus Addr</th>
                         <th data-tip-title="Municipality" data-tip="Maine town or city where the property is located.">Town</th>
                         <th data-tip-title="Target Deadline" data-tip="Client or regulatory due date. Highlighted amber within 7 days and red when overdue.">Deadline</th>
@@ -86,11 +83,11 @@
                     {% from 'workflow_columns.html' import bool_cols %}
                     {% for row in rows %}
                         <tr data-sid="{{ row['sid'] }}"
-                            data-search="{{ (row['job_no'] or '') ~ ' ' ~ (row['client_name'] or '') ~ ' ' ~ (row['rev_no'] or '') ~ ' ' ~ (row['owner'] or '') ~ ' ' ~ (row['locus_addr'] or '') ~ ' ' ~ (row['town'] or '') }}"
+                            data-search="{{ (row['job_no'] or '') ~ ' ' ~ (row['primary_contact'] or '') ~ ' ' ~ (row['rev_no'] or '') ~ ' ' ~ (row['folder_name'] or '') ~ ' ' ~ (row['locus_addr'] or '') ~ ' ' ~ (row['town'] or '') }}"
                             data-has-deadline="{{ '1' if row['is_there_a_deadline'] else '0' }}">
                             <td class="mono job-col sticky-col-1"><a href="priority?job={{ row['sid']|urlencode }}">{{ row['job_no'] if row['job_no'] is not none else '' }}</a></td>
                             <td class="priority-col sticky-col-2"><span class="priority-select priority-badge" data-level="{{ row['priority'] if row['priority'] in range(1, 21) else '' }}">{{ row['priority'] if row['priority'] is not none else '' }}</span></td>
-                            <td class="client-col truncate-cell sticky-col-3">{{ row['client_name'] if row['client_name'] is not none else '' }}</td>
+                            <td class="folder-col truncate-cell sticky-col-3">{{ row['folder_name'] if row['folder_name'] is not none else '' }}</td>
                             <td>
                                 <input type="date"
                                        data-field="start_date"
@@ -98,16 +95,7 @@
                                        onchange="updateField(this, {{ row['sid'] }}, 'start_date', this.value)">
                             </td>
                             <td class="mono">{{ row['rev_no'] if row['rev_no'] is not none else '' }}</td>
-                            <td>
-                                <input type="text"
-                                       class="owner-input"
-                                       data-field="owner"
-                                       value="{{ row['owner'] if row['owner'] is not none else '' }}"
-                                       data-original="{{ row['owner'] if row['owner'] is not none else '' }}"
-                                       placeholder="Enter owner..."
-                                       onchange="saveOwner(this, {{ row['sid'] }})"
-                                       onkeydown="if(event.key==='Enter'){this.blur();}">
-                            </td>
+                            <td class="client-col truncate-cell">{{ row['primary_contact'] if row['primary_contact'] is not none else '' }}</td>
                             <td class="locus-col truncate-cell">{{ row['locus_addr'] if row['locus_addr'] is not none else '' }}</td>
                             <td>{{ row['town'] if row['town'] is not none else '' }}</td>
                             <td>
