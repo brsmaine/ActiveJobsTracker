@@ -282,6 +282,7 @@ tbody tr.row-selected td:last-child {
     box-shadow: inset -2px 0 0 #facc15, inset 0 2px 0 #facc15, inset 0 -2px 0 #facc15;
 }
 th.center, td.center { text-align: center; }
+th.checkbox-header { writing-mode: vertical-rl; transform: rotate(180deg); padding: 9px 6px; text-align: start; }
 
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
 .job-col { color: #93c5fd; font-weight: 600; min-width: 95px; }

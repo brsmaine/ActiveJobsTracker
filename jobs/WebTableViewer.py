@@ -166,7 +166,7 @@ def priority_page():
                 with conn.cursor(cursor_factory=RealDictCursor) as cur:
                     cur.execute(
                         """
-                        SELECT sid, job_no, priority, primary_contact, folder_name, highlighted_col AS status, notes
+                        SELECT sid, job_no, priority, primary_contact, folder_name, highlighted_col AS status, notes, is_there_a_deadline
                         FROM brs_jobs
                         WHERE active IS TRUE
                         ORDER BY

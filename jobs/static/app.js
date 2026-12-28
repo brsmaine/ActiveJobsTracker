@@ -90,33 +90,6 @@ function updateLastSyncLabel() {
     el.textContent = "Updated " + now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
-function classifyDeadlineInput(inputEl) {
-    const val = inputEl.value;
-    inputEl.classList.remove("has-deadline", "soon-deadline", "overdue-deadline", "future-deadline");
-    const tr = inputEl.closest("tr");
-    if (tr) {
-        tr.dataset.hasDeadline = val ? "1" : "0";
-        tr.dataset.isOverdue = "0";
-    }
-    if (!val) return;
-
-    inputEl.classList.add("has-deadline");
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const parts = val.split("-").map(Number);
-    const due = new Date(parts[0], parts[1] - 1, parts[2]);
-    const diffDays = Math.round((due - today) / 86400000);
-
-    if (diffDays < 0) {
-        inputEl.classList.add("overdue-deadline");
-        if (tr) tr.dataset.isOverdue = "1";
-    } else if (diffDays > 14) {
-        inputEl.classList.add("future-deadline");
-    } else {
-        inputEl.classList.add("soon-deadline");
-    }
-}
-
 function classifyAllDeadlines() {
     document.querySelectorAll('input[data-field="is_there_a_deadline"]').forEach(classifyDeadlineInput);
 }
@@ -455,10 +428,11 @@ function createRowElement(job) {
     }
 
     let boolCellsHtml = "";
+    let activeCellHtml = "";
     BOOL_COL_DEFS.forEach(([col, colClass]) => {
         const isHl = job.highlighted_col === col ? "highlighted" : "";
         const isChecked = job[col] ? "checked" : "";
-        boolCellsHtml += `
+        const cellHtml = `
             <td class="center check-cell ${colClass} ${isHl}"
                 data-col="${col}"
                 onclick="handleCellClick(event, this, ${job.sid}, '${col}')">
@@ -467,6 +441,11 @@ function createRowElement(job) {
                        ${isChecked}
                        onchange="updateField(this, ${job.sid}, '${col}', this.checked)">
             </td>`;
+        if (col === "active") {
+            activeCellHtml = cellHtml;
+        } else {
+            boolCellsHtml += cellHtml;
+        }
     });
 
     tr.innerHTML = `
@@ -486,10 +465,7 @@ function createRowElement(job) {
                    onchange="updateDeadline(this, ${job.sid}, this.value)">
         </td>
         ${boolCellsHtml}
-        <td>
-            <input type="date" data-field="date_file_closed" value="${job.date_file_closed || ""}"
-                   onchange="updateField(this, ${job.sid}, 'date_file_closed', this.value)">
-        </td>
+        ${activeCellHtml}
     `;
 
     updateTrackerRowDisplay(tr, job);
@@ -552,9 +528,6 @@ async function syncJobsFromServer(isManual = false) {
                 deadlineInp.value = job.is_there_a_deadline || "";
                 classifyDeadlineInput(deadlineInp);
             }
-
-            const closedInp = tr.querySelector('input[data-field="date_file_closed"]');
-            if (closedInp && activeEl !== closedInp) closedInp.value = job.date_file_closed || "";
 
             BOOL_COL_DEFS.forEach(([col]) => {
                 const cell = tr.querySelector(`td.check-cell[data-col="${col}"]`);

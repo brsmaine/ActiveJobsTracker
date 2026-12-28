@@ -12,6 +12,8 @@ let notesSaving = false;
 const priorityTable = document.getElementById("priority-table");
 let sortColumn = 1;
 let sortAscending = true;
+let invoicingFilterMode = "all";
+const dbName = document.body.dataset.dbName || "";
 let serverClock = Number(document.body.dataset.serverTime) * 1000;
 let clockReference = Date.now();
 const noteRecencyLabels = {
@@ -39,15 +41,61 @@ function updateNotesRecency(button) {
 	button.setAttribute("title", description);
 }
 
+function toggleInvoicingFilter() {
+	const modes = ["all", "hide", "only"];
+	invoicingFilterMode = modes[(modes.indexOf(invoicingFilterMode) + 1) % modes.length];
+
+	const button = document.getElementById("invoicing-filter-btn");
+	const labels = {
+		all: "Hide Invoicing",
+		only: "Show All",
+		hide: "Invoicing ONLY"
+	};
+	const headings = {
+		all: "Priority Jobs - All Active Jobs",
+		only: "Priority Jobs - Invoicing ONLY",
+		hide: "Priority Jobs - NO INVOICING"
+	};
+	document.getElementById("priority-heading").textContent = headings[invoicingFilterMode];
+	button.textContent = labels[invoicingFilterMode];
+	button.classList.toggle("active", invoicingFilterMode !== "all");
+	button.setAttribute("aria-pressed", String(invoicingFilterMode !== "all"));
+	button.title = invoicingFilterMode === "only"
+		? "Showing only invoicing-highlighted jobs; click to show all jobs"
+		: invoicingFilterMode === "hide"
+			? "Hiding invoicing-highlighted jobs; click to show only invoicing-highlighted jobs"
+			: "Showing all jobs; click to hide invoicing-highlighted jobs";
+
+	if (!priorityTable) return;
+	priorityTable.querySelectorAll("tbody tr").forEach(row => {
+		const invoicingHighlighted = row.cells[2].dataset.sortValue === "invoicing";
+		row.style.display = invoicingFilterMode === "only"
+			? (invoicingHighlighted ? "" : "none")
+			: invoicingFilterMode === "hide" && invoicingHighlighted ? "none" : "";
+	});
+	updatePriorityRowCounter();
+}
+
+function updatePriorityRowCounter() {
+	const counter = document.getElementById("priority-row-counter");
+	if (!counter || !priorityTable) return;
+
+	const rows = Array.from(priorityTable.querySelectorAll("tbody tr"));
+	const visibleCount = rows.filter(row => row.style.display !== "none").length;
+	counter.innerHTML = `Showing ${visibleCount} of ${rows.length} active jobs &bull; ${dbName}`;
+}
+
 function sortPriorityRows() {
 	if (!priorityTable || sortColumn === null) return;
 	const tbody = priorityTable.querySelector("tbody");
 	const rows = Array.from(tbody.rows);
 	const valueFor = row => {
 		const cell = row.cells[sortColumn];
-		if (sortColumn === 1) return cell.querySelector("select").dataset.original;
+		if (sortColumn === 1) return cell.querySelector("select").value;
+		if (sortColumn === 2) return cell.querySelector(".status-badge")?.textContent.trim() || "";
 		if (sortColumn === 5) return cell.querySelector(".notes-button").dataset.noteTimestamp || "";
-		return (cell.dataset.sortValue !== undefined ? cell.dataset.sortValue : cell.textContent).trim();
+		if (sortColumn === 6) return cell.querySelector('input[type="date"]').value;
+		return cell.textContent.trim();
 	};
 	rows.sort((a, b) => {
 		const left = valueFor(a);
@@ -156,6 +204,42 @@ document.querySelectorAll(".priority-select").forEach(select => {
 			message.textContent = `Unable to save: ${error.message}`;
 		} finally {
 			select.disabled = conflicted;
+		}
+	});
+});
+
+document.querySelectorAll('input[data-field="is_there_a_deadline"]').forEach(input => {
+	classifyDeadlineInput(input);
+	input.addEventListener("change", async () => {
+		if (input.value === input.dataset.original) return;
+		const message = input.parentElement.querySelector(".priority-message");
+		const value = input.value;
+		input.disabled = true;
+		message.textContent = "Saving...";
+		classifyDeadlineInput(input);
+		try {
+			const response = await fetch("update", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					sid: input.closest("tr").dataset.sid,
+					field: "is_there_a_deadline",
+					value
+				})
+			});
+			const result = await response.json();
+			if (!response.ok || !result.success) {
+				throw new Error(result.error || `Save failed (HTTP ${response.status})`);
+			}
+			input.dataset.original = value;
+			message.textContent = "Saved";
+			if (sortColumn === 6) sortPriorityRows();
+		} catch (error) {
+			input.value = input.dataset.original;
+			classifyDeadlineInput(input);
+			message.textContent = `Unable to save deadline: ${error.message}`;
+		} finally {
+			input.disabled = false;
 		}
 	});
 });
