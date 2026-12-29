@@ -90,62 +90,8 @@ function updateLastSyncLabel() {
     el.textContent = "Updated " + now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
-function classifyDeadlineInput(inputEl) {
-    const val = inputEl.value;
-    inputEl.classList.remove("has-deadline", "soon-deadline", "overdue-deadline", "future-deadline");
-    const tr = inputEl.closest("tr");
-    if (tr) {
-        tr.dataset.hasDeadline = val ? "1" : "0";
-        tr.dataset.isOverdue = "0";
-    }
-    if (!val) return;
-
-    inputEl.classList.add("has-deadline");
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const parts = val.split("-").map(Number);
-    const due = new Date(parts[0], parts[1] - 1, parts[2]);
-    const diffDays = Math.round((due - today) / 86400000);
-
-    if (diffDays < 0) {
-        inputEl.classList.add("overdue-deadline");
-        if (tr) tr.dataset.isOverdue = "1";
-    } else if (diffDays > 14) {
-        inputEl.classList.add("future-deadline");
-    } else {
-        inputEl.classList.add("soon-deadline");
-    }
-}
-
 function classifyAllDeadlines() {
     document.querySelectorAll('input[data-field="is_there_a_deadline"]').forEach(classifyDeadlineInput);
-}
-
-function rebuildOwnerFilter() {
-    const select = document.getElementById("owner-filter");
-    if (!select) return;
-    const currentVal = select.value;
-    const owners = new Set();
-
-    document.querySelectorAll("#jobs-table tbody tr").forEach(tr => {
-        if (pendingDeactivatedSids.has(tr.dataset.sid)) return;
-        const inp = tr.querySelector("input.owner-input");
-        const val = inp ? inp.value.trim() : "";
-        if (val) owners.add(val);
-    });
-
-    const sortedOwners = Array.from(owners).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
-    select.innerHTML = '<option value="">All Owners</option>';
-    sortedOwners.forEach(owner => {
-        const opt = document.createElement("option");
-        opt.value = owner;
-        opt.textContent = owner;
-        select.appendChild(opt);
-    });
-
-    if (currentVal && owners.has(currentVal)) {
-        select.value = currentVal;
-    }
 }
 
 function askConfirmation(title, htmlMessage) {
@@ -184,12 +130,12 @@ function askConfirmation(title, htmlMessage) {
 
 function rebuildRowSearchText(tr) {
     const jobNo = tr.querySelector(".job-col")?.textContent.trim() || "";
-    const clientName = tr.querySelector(".client-col")?.textContent.trim() || "";
+    const primaryContact = tr.querySelector(".client-col")?.textContent.trim() || "";
     const revNo = tr.children[4]?.textContent.trim() || "";
-    const owner = tr.querySelector("input.owner-input")?.value.trim() || "";
+    const folderName = tr.querySelector(".folder-col")?.textContent.trim() || "";
     const locusAddr = tr.children[6]?.textContent.trim() || "";
     const town = tr.children[7]?.textContent.trim() || "";
-    tr.dataset.search = `${jobNo} ${clientName} ${revNo} ${owner} ${locusAddr} ${town}`;
+    tr.dataset.search = `${jobNo} ${primaryContact} ${revNo} ${folderName} ${locusAddr} ${town}`;
 }
 
 function initOverflowTooltips() {
@@ -311,7 +257,6 @@ async function undoDeactivateJob(rowSid) {
 
         if (result.success) {
             restoreDeactivatedRowVisuals(tr, rowSid);
-            rebuildOwnerFilter();
             applyFilters();
             showStatus("success", `Restored job (SID ${rowSid})`);
         } else {
@@ -319,38 +264,6 @@ async function undoDeactivateJob(rowSid) {
         }
     } catch (err) {
         showStatus("error-toast", "Network error restoring job.");
-    }
-}
-
-async function saveOwner(inputEl, rowSid) {
-    const newValue = inputEl.value.trim();
-    const originalValue = inputEl.dataset.original || "";
-    if (newValue === originalValue) return;
-
-    const tr = inputEl.closest("tr");
-    showStatus("saving", "Saving...");
-
-    try {
-        const response = await fetch("update", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ sid: rowSid, field: "owner", value: newValue })
-        });
-        const result = await response.json();
-
-        if (result.success) {
-            inputEl.dataset.original = newValue;
-            if (tr) rebuildRowSearchText(tr);
-            rebuildOwnerFilter();
-            applyFilters();
-            showStatus("success", `Saved owner (SID ${rowSid})`);
-        } else {
-            inputEl.value = originalValue;
-            showStatus("error-toast", `Error: ${result.error}`);
-        }
-    } catch (err) {
-        inputEl.value = originalValue;
-        showStatus("error-toast", "Network error saving owner.");
     }
 }
 
@@ -421,7 +334,6 @@ async function updateField(element, rowSid, field, newValue) {
             if (field === "active" && !newValue) {
                 const tr = element.closest("tr");
                 applyDeactivatedRowVisuals(tr, rowSid);
-                rebuildOwnerFilter();
                 applyFilters();
             }
         } else {
@@ -456,9 +368,7 @@ function clearSearch() {
 function applyFilters() {
     const input = document.getElementById("search-input");
     const clearBtn = document.getElementById("clear-search");
-    const ownerSelect = document.getElementById("owner-filter");
     const query = input ? input.value.trim().toLowerCase() : "";
-    const selectedOwner = ownerSelect ? ownerSelect.value : "";
 
     if (clearBtn) clearBtn.style.display = query ? "block" : "none";
 
@@ -475,14 +385,12 @@ function applyFilters() {
         const searchText = (row.dataset.search || "").toLowerCase();
         const hasDeadline = row.dataset.hasDeadline === "1";
         const isOverdue = row.dataset.isOverdue === "1";
-        const rowOwner = row.querySelector("input.owner-input")?.value.trim() || "";
 
         const matchesSearch = !query || searchText.includes(query);
-        const matchesOwner = !selectedOwner || rowOwner === selectedOwner;
         const matchesDeadline = !deadlinesOnly || hasDeadline;
         const matchesOverdue = !overdueOnly || isOverdue;
 
-        if (matchesSearch && matchesOwner && matchesDeadline && matchesOverdue) {
+        if (matchesSearch && matchesDeadline && matchesOverdue) {
             row.style.display = "";
             if (!isPendingDeactivated) {
                 visibleCount++;
@@ -505,8 +413,9 @@ function updateTrackerRowDisplay(tr, job) {
     const priority = tr.children[1].querySelector(".priority-badge");
     priority.textContent = job.priority == null ? "" : String(job.priority);
     priority.dataset.level = Number.isInteger(job.priority) && job.priority >= 1 && job.priority <= 20 ? String(job.priority) : "";
-    tr.children[2].textContent = job.client_name || "";
+    tr.children[2].textContent = job.folder_name || "";
     tr.children[4].textContent = job.rev_no || "";
+    tr.children[5].textContent = job.primary_contact || "";
     tr.children[6].textContent = job.locus_addr || "";
     tr.children[7].textContent = job.town || "";
 }
@@ -519,10 +428,11 @@ function createRowElement(job) {
     }
 
     let boolCellsHtml = "";
+    let activeCellHtml = "";
     BOOL_COL_DEFS.forEach(([col, colClass]) => {
         const isHl = job.highlighted_col === col ? "highlighted" : "";
         const isChecked = job[col] ? "checked" : "";
-        boolCellsHtml += `
+        const cellHtml = `
             <td class="center check-cell ${colClass} ${isHl}"
                 data-col="${col}"
                 onclick="handleCellClick(event, this, ${job.sid}, '${col}')">
@@ -531,23 +441,23 @@ function createRowElement(job) {
                        ${isChecked}
                        onchange="updateField(this, ${job.sid}, '${col}', this.checked)">
             </td>`;
+        if (col === "active") {
+            activeCellHtml = cellHtml;
+        } else {
+            boolCellsHtml += cellHtml;
+        }
     });
 
     tr.innerHTML = `
         <td class="mono job-col sticky-col-1"><a></a></td>
         <td class="priority-col sticky-col-2"><span class="priority-select priority-badge" data-level=""></span></td>
-        <td class="client-col truncate-cell sticky-col-3"></td>
+        <td class="folder-col truncate-cell sticky-col-3"></td>
         <td>
             <input type="date" data-field="start_date" value="${job.start_date || ""}"
                    onchange="updateField(this, ${job.sid}, 'start_date', this.value)">
         </td>
         <td class="mono"></td>
-        <td>
-            <input type="text" class="owner-input" data-field="owner"
-                   value="" data-original="" placeholder="Enter owner..."
-                   onchange="saveOwner(this, ${job.sid})"
-                   onkeydown="if(event.key==='Enter'){this.blur();}">
-        </td>
+        <td class="client-col truncate-cell"></td>
         <td class="locus-col truncate-cell"></td>
         <td></td>
         <td>
@@ -555,16 +465,10 @@ function createRowElement(job) {
                    onchange="updateDeadline(this, ${job.sid}, this.value)">
         </td>
         ${boolCellsHtml}
-        <td>
-            <input type="date" data-field="date_file_closed" value="${job.date_file_closed || ""}"
-                   onchange="updateField(this, ${job.sid}, 'date_file_closed', this.value)">
-        </td>
+        ${activeCellHtml}
     `;
 
     updateTrackerRowDisplay(tr, job);
-    const ownerInp = tr.querySelector("input.owner-input");
-    ownerInp.value = job.owner || "";
-    ownerInp.dataset.original = job.owner || "";
 
     classifyDeadlineInput(tr.querySelector('input[data-field="is_there_a_deadline"]'));
     rebuildRowSearchText(tr);
@@ -619,20 +523,11 @@ async function syncJobsFromServer(isManual = false) {
             const startInp = tr.querySelector('input[data-field="start_date"]');
             if (startInp && activeEl !== startInp) startInp.value = job.start_date || "";
 
-            const ownerInp = tr.querySelector('input[data-field="owner"]');
-            if (ownerInp && activeEl !== ownerInp) {
-                ownerInp.value = job.owner || "";
-                ownerInp.dataset.original = job.owner || "";
-            }
-
             const deadlineInp = tr.querySelector('input[data-field="is_there_a_deadline"]');
             if (deadlineInp && activeEl !== deadlineInp) {
                 deadlineInp.value = job.is_there_a_deadline || "";
                 classifyDeadlineInput(deadlineInp);
             }
-
-            const closedInp = tr.querySelector('input[data-field="date_file_closed"]');
-            if (closedInp && activeEl !== closedInp) closedInp.value = job.date_file_closed || "";
 
             BOOL_COL_DEFS.forEach(([col]) => {
                 const cell = tr.querySelector(`td.check-cell[data-col="${col}"]`);
@@ -646,7 +541,6 @@ async function syncJobsFromServer(isManual = false) {
         });
 
         sortTrackerRows();
-        rebuildOwnerFilter();
         applyFilters();
         updateLastSyncLabel();
         if (isManual) showStatus("success", "Synced latest jobs");
@@ -820,7 +714,6 @@ function initTableSorting() {
 
 document.addEventListener("DOMContentLoaded", () => {
     classifyAllDeadlines();
-    rebuildOwnerFilter();
     initOverflowTooltips();
     initRowSelection();
     initHeaderTooltips();

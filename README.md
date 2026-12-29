@@ -2,6 +2,45 @@
 
 End-to-End Architecture, PostgreSQL Schema, Python/Waitress Service & Windows Server 2019 IIS Deployment Guide
 
+## Updates - December 28, 2026
+
+### Active tracker
+
+- Only checkbox-column headers are vertical. Labels start at the bottom of the header, nearest the checkbox cells, and extend upward.
+- **Active** is now the last column, after **File Registry**. **Date Closed** was removed from the displayed table, including rows added during refresh; its database field remains unchanged.
+- Updated header labels without renaming database fields:
+
+  | Database field | Display label |
+  |---|---|
+  | `schedule_chris` | FIELDWORK SCHED |
+  | `chris_2nd_visit` | FIELDWORK 2 |
+  | `back_to_cad_or_research` | RES/CAD RETURN |
+  | `nicholas_review_2` | REVIEW BY NICK 2 |
+  | `prelim_to_client` | CLIENT PRELIM |
+  | `response_client` | CLIENT RESPONSE |
+
+### Priority page and sorting
+
+- Workflow status badges use the matching Active-page header names, all uppercase, rather than raw database keys. Existing status colors are preserved.
+- The invoicing filter was moved from Active to Priority. It starts with all jobs visible and cycles through hiding invoicing-highlighted jobs, showing only invoicing-highlighted jobs, and showing all jobs. The button names the next action: **Hide Invoicing**, **Invoicing ONLY**, then **Show All**. The page heading describes the current filter.
+- Invoicing filtering is based on the saved highlighted workflow cell (`highlighted_col = 'invoicing'`), not whether the Invoicing checkbox is checked.
+- The Priority counter now shows **Showing X of Y active jobs**, updating the visible count when filtering changes.
+- Empty priorities display **N/A** (still stored as NULL). The final Priority-page **Deadline** column is editable and saves immediately, including clearing a date. Both pages share the same date-picker styling and deadline colors: overdue red, today through 14 days amber, and later green. Deadline sorting is chronological with empty dates last. Failed saves restore the previous date and show an error.
+- Priority Status sorting uses the displayed label instead of the database key; priority sorting reads the current dropdown value. Active-page sorting was verified to use cell text, numeric priorities, dates, and checkbox values. Notes retain their timestamp-based sorting, and empty values remain last.
+
+### Live-site performance
+
+- Investigated `http://192.168.1.102/jobs.dev/`: the first byte arrived in about **0.31 seconds**, but downloading the **1,244,953-byte** uncompressed HTML response took **17-25 seconds**. The jobs API returned about **55 KB** in **1.30 seconds**, pointing to response transfer as the main bottleneck.
+- IIS compression was enabled on the deployed server. A subsequent response included `Content-Encoding: gzip`, downloaded **118,151 bytes** (about **90% smaller**), and completed in **2.13 seconds**. These are observed timings, not guaranteed performance targets.
+- Deployment guidance: install IIS Static and Dynamic Content Compression, enable both in the site's **Compression** settings, and ensure dynamic MIME types include `text/*`, `application/json`, and JavaScript. Responses forwarded through ARR may require dynamic compression even for CSS/JavaScript. Verify the live response includes `Content-Encoding: gzip`.
+- Browser caching, pagination, and refresh optimizations were discussed as possible follow-ups; they have not been implemented.
+
+### Validation
+
+- All **20 Priority-page regression tests** passed after the changes.
+- Browser checks in Edge verified displayed-label sorting, numeric/date/checkbox sorting, and preservation of invoicing filtering. `git diff --check` passed.
+- Use **Ctrl+F5** after deployment to reload changed styles and scripts.
+
 ---
 
 ## 1. System Architecture & Request Hierarchy
@@ -37,7 +76,9 @@ Ensure the target database (`BRS_GIS_PRD` or `BRS_GIS_DEV`) contains the `brs_jo
 
 On both the active tracker and priority page, clicking a row or focusing a control highlights that row. Click a job number to open the corresponding job on the other page, selected and in view. The tracker displays priority with the same color ramp immediately after job number; change it on the Priority page. The active tracker's saved workflow cell highlights remain visible independently of the selected row.
 
-The priority page requires a `priority` integer column and a `notes` text column on `brs_jobs`. If the notes column does not already exist, run `jobs\migrations\add_job_notes.sql` against the target database. The application database user needs permission to read and update both columns. Restart or redeploy the application after updating its files. The page opens sorted by priority ascending, with level 1 first, other legacy priority values after levels 1–20, and unassigned jobs last. Click a row to highlight it, or click a column heading to sort; click the same heading again to reverse the order. The Notes heading sorts by the stored note text, and empty values appear last. Select **Unassigned** or a priority level from 1 to 20 in the priority dropdown; changes save immediately. The color ramp runs from red (1) through orange and yellow to green (20); unassigned and other existing values are neutral. Existing priority numbers are not renumbered. On the priority page, click **Notes** for a job. Add text in **New note** and select **Save** to place it above previous notes with a short date and time in the application server's local time zone. The saved notes appear immediately; select **Close** when finished. Previous notes are read-only and retain their order. Notes are shared by users of that database.
+The priority page requires a `priority` integer column and a `notes` text column on `brs_jobs`. If the notes column does not already exist, run `jobs\migrations\add_job_notes.sql` against the target database. The application database user needs permission to read and update both columns. Restart or redeploy the application after updating its files. The page opens sorted by priority ascending, with level 1 first, other legacy priority values after levels 1–20, and unassigned jobs last. Click a row to highlight it, or click a column heading to sort; click the same heading again to reverse the order. The Notes heading sorts by the newest recognizable timestamp, newest first on the first click; jobs without a recognizable timestamp appear last in either direction. Select **N/A** or a priority level from 1 to 20 in the priority dropdown; changes save immediately. The color ramp runs from red (1) through orange and yellow to green (20); unassigned and other existing values are neutral. Existing priority numbers are not renumbered. On the priority page, click **Notes** for a job. Add text in **New note** and select **Save** to place it above previous notes with a short date and time in the application server's local time zone. The saved notes appear immediately; select **Close** when finished. Previous notes are read-only and retain their order. Notes are shared by users of that database.
+
+Notes buttons indicate the age of the newest recognizable timestamp: glowing yellow with a dot for less than 24 hours, yellow for 24 hours to less than 7 days, and orange for 7 days or more. Empty notes use the default style; notes without a valid timestamp (or with a future timestamp) use a dashed border for unknown age. Hover over the button or use a screen reader for its recency description. Indicators update after saving and while the page remains open.
 
 ### Option A: Add Workflow Columns to an Existing `brs_jobs` Table
 
@@ -101,8 +142,8 @@ DB_CONFIG = {
 
 SQL_QUERY = """
     SELECT
-        sid, start_date, job_no, priority, rev_no, client_name,
-        primary_contact AS owner, locus_addr, town,
+        sid, start_date, job_no, priority, rev_no, primary_contact,
+        folder_name, locus_addr, town,
         is_there_a_deadline, active, drone, schedule_chris,
         res_dept, field_work, cad, res_dept_2, chris_2nd_visit,
         cad_changes, review_by_nick, back_to_cad_or_research,
