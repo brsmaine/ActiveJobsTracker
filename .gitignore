@@ -5,7 +5,5 @@
 /jobs/__pycache__
 /.vs
 /jobs/config.json
-/tests/test_tracker_selection.js
-/tests/test_priority_ui.js
-/tests/test_priority.py
-/tests/__pycache__/test_priority.cpython-39.pyc
+/tests/__pycache__/
+/dist/

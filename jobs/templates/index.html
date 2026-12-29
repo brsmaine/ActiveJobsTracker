@@ -28,7 +28,7 @@
             <button type="button" id="overdue-filter-btn" class="filter-btn" onclick="toggleOverdueFilter()">Overdue Only</button>
             <button type="button" class="export-btn" onclick="exportVisibleCSV()" title="Export currently visible rows to CSV">Export CSV</button>
             <div class="sync-group">
-                <span id="last-sync">Updated just now</span>
+                <span id="last-sync" role="status" aria-live="polite">Updated just now</span>
                 <button type="button" class="refresh-btn" onclick="syncJobsFromServer(true)" title="Sync latest changes from database">Refresh</button>
             </div>
         </div>
@@ -90,6 +90,7 @@
                             <td>
                                 <input type="date"
                                        data-field="start_date"
+                                       data-original="{{ row['start_date'].strftime('%Y-%m-%d') if row['start_date'] else '' }}"
                                        value="{{ row['start_date'].strftime('%Y-%m-%d') if row['start_date'] else '' }}"
                                        onchange="updateField(this, {{ row['sid'] }}, 'start_date', this.value)">
                             </td>
@@ -101,6 +102,7 @@
                                 <input type="date"
                                        data-field="is_there_a_deadline"
                                        class="{% if row['is_there_a_deadline'] %}has-deadline{% endif %}"
+                                       data-original="{{ row['is_there_a_deadline'].strftime('%Y-%m-%d') if row['is_there_a_deadline'] else '' }}"
                                        value="{{ row['is_there_a_deadline'].strftime('%Y-%m-%d') if row['is_there_a_deadline'] else '' }}"
                                        onchange="updateDeadline(this, {{ row['sid'] }}, this.value)">
                             </td>

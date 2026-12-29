@@ -1,0 +1,70 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Python tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Run Python tests
+        run: python -B -m unittest discover -s tests -p 'test_*.py'
+      - name: Check documentation and version
+        run: python -B scripts/check_release.py
+
+  javascript:
+    name: JavaScript tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Run Priority UI tests
+        run: node tests/test_priority_ui.js
+      - name: Run Active tracker tests
+        run: |
+          node tests/test_tracker_selection.js
+          node tests/test_tracker_reliability.js
+
+  package:
+    name: Deployment package
+    needs: [python, javascript]
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build deployment package
+        shell: powershell
+        run: .\scripts\package.ps1
+      - name: Verify deployment package
+        shell: powershell
+        run: |
+          $version = (Get-Content -Raw VERSION).Trim()
+          python -B scripts\check_release.py --archive "dist\ActiveJobsTracker-$version.zip" --require-clean
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Upload deployment package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ActiveJobsTracker-${{ github.sha }}
+          path: dist/*.zip
+          if-no-files-found: error
+          retention-days: 14

@@ -91,6 +91,8 @@ body {
     border-left: 1px solid var(--border-color);
 }
 
+.sync-error { color: #fca5a5; }
+
 .refresh-btn {
     background-color: var(--bg-surface);
     color: var(--text-secondary);
