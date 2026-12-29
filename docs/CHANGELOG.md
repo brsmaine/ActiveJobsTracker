@@ -1,5 +1,12 @@
 # Updates and changelog
 
+## Version 2.5.1 - December 29, 2026
+
+### Documentation
+
+- Replaced the database field table with grouped, linked diagrams mapping Active and Priority page fields to their `brs_jobs` columns.
+- Added repository instructions to increment the version and update this changelog with each committed change.
+
 ## Version 2.5 - December 29, 2026
 
 ### Reliability

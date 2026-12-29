@@ -1,6 +1,6 @@
 # BRS Jobs Workflow Web Application
 
-Version **2.5**
+Version **2.5.1**
 
 An internal Flask and PostgreSQL application for tracking active jobs and priorities, hosted behind IIS and Waitress.
 
