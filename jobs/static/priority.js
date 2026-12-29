@@ -52,7 +52,7 @@ function toggleInvoicingFilter() {
 		hide: "Invoicing ONLY"
 	};
 	const headings = {
-		all: "Priority Jobs - All Active Jobs",
+		all: "Priority Jobs - All Active",
 		only: "Priority Jobs - Invoicing ONLY",
 		hide: "Priority Jobs - NO INVOICING"
 	};
