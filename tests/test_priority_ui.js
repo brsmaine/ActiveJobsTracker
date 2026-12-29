@@ -64,7 +64,8 @@ function makeRow(job, priority, status, client, folder, notes) {
 	row.cells = [
 		{ textContent: job, dataset: {} },
 		{ querySelector: () => select },
-		{ textContent: status || "—", dataset: { sortValue: status } },
+		{ textContent: status || "—", dataset: { sortValue: status },
+			querySelector: () => status ? { textContent: status.toUpperCase() } : null },
 		{ textContent: folder, dataset: {} },
 		{ textContent: client, dataset: {} },
 		{ querySelector: () => noteButton }
@@ -92,7 +93,11 @@ let refreshRecency;
 const document = {
 	body: { dataset: { serverTime: String(now / 1000) } },
 	getElementById: id => id === "priority-table" ? table : elements[id],
-	querySelectorAll: selector => selector === ".priority-select" ? tbody.rows.map(row => row.select) : tbody.rows.map(row => row.noteButton)
+	querySelectorAll: selector => {
+		if (selector === ".priority-select") return tbody.rows.map(row => row.select);
+		if (selector === ".notes-button") return tbody.rows.map(row => row.noteButton);
+		return [];
+	}
 };
 const context = vm.createContext({
 	document, fetch: async (url, options) => { lastRequest = { url, body: JSON.parse(options.body) }; return response; },

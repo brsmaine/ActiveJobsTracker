@@ -1,5 +1,7 @@
 # BRS Jobs Workflow Web Application
 
+Version **2.1**
+
 End-to-End Architecture, PostgreSQL Schema, Python/Waitress Service & Windows Server 2019 IIS Deployment Guide
 
 ## Updates - December 28, 2026
@@ -42,6 +44,77 @@ End-to-End Architecture, PostgreSQL Schema, Python/Waitress Service & Windows Se
 - Use **Ctrl+F5** after deployment to reload changed styles and scripts.
 
 ---
+
+## Automated tests
+
+The GitHub Actions workflow in `.github\workflows\tests.yml` runs on pushes to all branches and on pull requests. It can also be started manually from the Actions tab. Separate jobs run the Python tests on Python 3.12 and the JavaScript UI tests on Node.js 24. Tests use mocks and do not require a live database, deployment credentials, or access to the LAN server.
+
+Run the same checks locally after installing `requirements.txt`:
+
+```powershell
+python -B -m unittest discover -s tests -p 'test_*.py'
+node tests\test_priority_ui.js
+node tests\test_tracker_selection.js
+```
+
+Commit the workflow, test sources, and updated `.gitignore`, then push to enable CI. To require passing tests before merging, configure a GitHub branch ruleset for the protected branch and require the **Python tests** and **JavaScript tests** checks after their first run.
+
+## Packaging and deployment
+
+Use this section for current releases. The historical setup examples below describe the original installation; deploy the packaged `WebTableViewer.py` rather than recreating the older backend example. Use a standalone Python 3.12 environment for the current pinned dependencies, not the historical QGIS Python 3.7 environment.
+
+### Build a complete release
+
+From the repository root, run the tests above, then:
+
+```powershell
+.\scripts\package.ps1
+```
+
+If local script execution is disabled, and your organization's policy permits trusted local scripts, run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\package.ps1`. This sets the policy only for that process, not permanently; do not override a managed policy.
+
+The script reads the release version from `VERSION` and creates `dist\ActiveJobsTracker-<version>-<commit>-<timestamp>.zip`. The manifest records that version, and `VERSION` is included in the package. It uses an explicit file list and includes:
+
+- `WebTableViewer.py`, all three templates, and all four static files, including `static\deadline.js`.
+- `requirements.txt`, this README, and `deployment-manifest.json` containing the Git commit, UTC build time, working-tree status, and SHA-256 hash of each included file.
+- `iis-example\web.config` for reference only, separate from the application files so it does not overwrite the deployed IIS configuration.
+
+It excludes `config*.json`, `secret.key`, test files, bytecode, and editor/session files. Existing server credentials must be supplied separately. Packages built with local changes are marked `-dirty`; commit the release changes before building a production package. The GitHub Actions **Deployment package** job creates the same ZIP only after both test jobs pass; download it from the successful run's Artifacts section. For pull requests, the recorded commit can be GitHub's test merge commit, so prefer a successful push run on the deployment branch for a release.
+
+### Deploy to the existing server
+
+1. Identify the correct NSSM service, its application/startup directory, Python executable, and the IIS application's physical path. DEV and production may use different services, ports, paths, and databases. Do not assume the example service name below is correct for `jobs.dev`.
+2. Download/copy the ZIP to the server and extract it to a new staging folder, not over the running application:
+
+   ```powershell
+   Expand-Archive -LiteralPath 'C:\Releases\ActiveJobsTracker-<commit>-<timestamp>.zip' -DestinationPath 'C:\Releases\staging-<commit>'
+   ```
+
+3. Verify every staged file against the manifest before deploying:
+
+   ```powershell
+   $staging = 'C:\Releases\staging-<commit>'
+   $manifest = Get-Content -Raw (Join-Path $staging 'deployment-manifest.json') | ConvertFrom-Json
+   foreach ($file in $manifest.files.PSObject.Properties) {
+       $path = Join-Path $staging ($file.Name.Replace('/', '\'))
+       if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $file.Value) {
+           throw "Package verification failed: $($file.Name)"
+       }
+   }
+   ```
+
+4. In Administrator PowerShell, stop only the target application service (for example `Stop-Service -Name 'BRSJobsWeb'`). Back up its application directory and dependency environment to a separate, access-controlled location. Backups can contain credentials; never commit or upload them as CI artifacts. Preserve the existing IIS configuration and the matching `config.json` / `secret.key` pair.
+5. Install the package's dependencies with the service's actual Python interpreter, preferably in a dedicated virtual environment: `& 'C:\Apps\BRSJobs\.venv\Scripts\python.exe' -m pip install -r 'C:\Releases\staging-<commit>\requirements.txt'`. If migrating to Python 3.12, update the NSSM interpreter/environment configuration deliberately and retain the old environment for rollback.
+6. Copy `WebTableViewer.py`, `static`, `templates`, `requirements.txt`, and `deployment-manifest.json` from staging into the service's application directory. Copy the whole static/template set while the service is stopped, not individual changed files. Do **not** copy the IIS example over the server's existing `web.config`, and do not overwrite credentials. The current package does not run database migrations.
+7. Start the target service (for example `Start-Service -Name 'BRSJobsWeb'`). Check its configured output/error logs for startup failures. An IIS restart is not normally required when only Python/templates/static files change.
+
+### Verify the release and roll back
+
+- Check both the configured loopback Waitress URL and `http://192.168.1.102/jobs.dev/`, then open `/jobs.dev/priority`. Verify the expected database/environment badge before making any changes.
+- Compare deployed file hashes with the manifest. Check that `static/deadline.js` and `static/priority.js` load successfully; refresh with **Ctrl+F5**. A new template with an old script can leave headings, filters, or editable dates broken.
+- In DEV, verify column sorting, all three invoicing views, heading/count updates, notes, and saving/clearing a deadline on an agreed test job. Restore the test job's original values afterward.
+- Confirm compression is still enabled: a compressed request should return `Content-Encoding: gzip`. Preserve IIS IP restrictions and existing DEV/production proxy ports.
+- If verification fails, stop the target service, restore the previous complete application files and dependency environment from the backup, then restart and verify. Keep the matching credential/key pair and original service/IIS settings intact. Do not partially mix releases or reset the database to roll back an application-file deployment.
 
 ## 1. System Architecture & Request Hierarchy
 
