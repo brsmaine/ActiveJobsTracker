@@ -1,5 +1,11 @@
 # Updates and changelog
 
+## Version 2.6 - December 29, 2026
+
+### Both pages
+
+- Added a version badge beside the PRD/DEV badge. Deployments must copy `VERSION` with the application files and restart the service.
+
 ## Version 2.5.2 - December 29, 2026
 
 ### Repository

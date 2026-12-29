@@ -13,6 +13,7 @@
                 <div style="display: flex; align-items: center; gap: 0.55rem;">
                     <h2>Active BRS Jobs</h2>
                     <span class="{{ env_class }}">{{ env_label }}</span>
+                                        {% if app_version %}<span class="version-badge">v{{ app_version }}</span>{% endif %}
                 </div>
                 <p id="row-counter">Showing {{ rows|length }} of {{ rows|length }} active jobs &bull; {{ db_name }}</p>
             </div>

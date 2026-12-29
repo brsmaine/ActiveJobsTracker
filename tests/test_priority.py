@@ -46,6 +46,18 @@ class PriorityPageTests(unittest.TestCase):
         self.cursor.reset_mock()
         self.cursor.rowcount = 1
 
+    def test_version_badge_on_both_pages(self):
+        self.cursor.fetchall.return_value = []
+        for url in ("/", "/priority"):
+            with patch.object(self.module, "APP_VERSION", "9.8.7"):
+                self.assertIn('<span class="version-badge">v9.8.7</span>', self.client.get(url).get_data(as_text=True))
+            with patch.object(self.module, "APP_VERSION", ""):
+                self.assertNotIn('version-badge', self.client.get(url).get_data(as_text=True))
+
+    def test_version_is_read_from_checkout(self):
+        expected = (MODULE_PATH.parents[1] / "VERSION").read_text(encoding="utf-8").strip()
+        self.assertEqual(self.module.read_app_version(), expected)
+
     def test_priority_rows_and_multiline_notes(self):
         notes = 'First line\n<note> "quoted"'
         self.cursor.fetchall.return_value = [{"sid": 7, "job_no": "123", "priority": 0, "primary_contact": "Contact", "folder_name": "Folder A", "client_name": "Different client", "status": "cad", "notes": notes}]
