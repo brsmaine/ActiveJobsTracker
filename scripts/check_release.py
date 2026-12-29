@@ -38,6 +38,9 @@ def require(condition, message):
 def release_version(root):
     version = (root / 'VERSION').read_text(encoding='utf-8').strip()
     require(re.fullmatch(r'\d+\.\d+(?:\.\d+)?', version), 'Invalid VERSION')
+    app_version = root / 'jobs' / 'VERSION'
+    require(not app_version.is_file() or app_version.read_text(encoding='utf-8').strip() == version,
+            'jobs/VERSION does not match VERSION')
     readme = (root / 'README.md').read_text(encoding='utf-8')
     require(re.search(r'^Version \*\*' + re.escape(version) + r'\*\*\s*$', readme, re.M),
             'README version does not match VERSION')

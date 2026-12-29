@@ -1,5 +1,11 @@
 # Updates and changelog
 
+## Version 2.6.1 - December 29, 2026
+
+### Repository
+
+- Tracked `jobs\VERSION` so the version badge works when running from the `jobs` folder. The release check requires it to match `VERSION`.
+
 ## Version 2.6 - December 29, 2026
 
 ### Both pages
