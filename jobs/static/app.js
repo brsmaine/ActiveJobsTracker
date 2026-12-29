@@ -6,7 +6,10 @@ let currentSortCol = 1;
 let sortAsc = true;
 const dbName = document.body.dataset.dbName || "";
 const POLL_INTERVAL_MS = 30000;
+const REFRESH_ERROR_MESSAGE = "Failed to refresh jobs. Check your connection and retry.";
 const pendingDeactivatedSids = new Set();
+let dateSaveRevision = 0;
+let refreshSequence = 0;
 
 const BOOL_COL_DEFS = [
     ["active", ""],
@@ -88,6 +91,16 @@ function updateLastSyncLabel() {
     if (!el) return;
     const now = new Date();
     el.textContent = "Updated " + now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    el.dataset.lastSuccess = el.textContent;
+    el.classList.remove("sync-error");
+}
+
+function showRefreshFailure() {
+    const el = document.getElementById("last-sync");
+    if (!el) return;
+    if (!el.dataset.lastSuccess) el.dataset.lastSuccess = el.textContent;
+    el.textContent = `Refresh failed; ${el.dataset.lastSuccess}. Retry with Refresh.`;
+    el.classList.add("sync-error");
 }
 
 function classifyAllDeadlines() {
@@ -319,6 +332,11 @@ async function updateField(element, rowSid, field, newValue) {
         }
     }
 
+    const isDate = element.type === "date";
+    if (isDate) {
+        element.disabled = true;
+        dateSaveRevision++;
+    }
     showStatus("saving", "Saving...");
 
     try {
@@ -328,21 +346,31 @@ async function updateField(element, rowSid, field, newValue) {
             body: JSON.stringify({ sid: rowSid, field: field, value: newValue })
         });
         const result = await response.json();
-
-        if (result.success) {
-            showStatus("success", `Saved ${field} (SID ${rowSid})`);
-            if (field === "active" && !newValue) {
-                const tr = element.closest("tr");
-                applyDeactivatedRowVisuals(tr, rowSid);
-                applyFilters();
-            }
-        } else {
-            if (element.type === "checkbox") element.checked = !newValue;
-            showStatus("error-toast", `Error: ${result.error}`);
+        if (!response.ok || !result.success) {
+            throw new Error(result.error || `Save failed (HTTP ${response.status})`);
+        }
+        if (isDate) element.dataset.original = newValue;
+        showStatus("success", `Saved ${field} (SID ${rowSid})`);
+        if (field === "active" && !newValue) {
+            const tr = element.closest("tr");
+            applyDeactivatedRowVisuals(tr, rowSid);
+            applyFilters();
         }
     } catch (err) {
         if (element.type === "checkbox") element.checked = !newValue;
-        showStatus("error-toast", "Network error saving update.");
+        if (isDate) {
+            element.value = element.dataset.original;
+            if (field === "is_there_a_deadline") {
+                classifyDeadlineInput(element);
+                applyFilters();
+            }
+        }
+        showStatus("error-toast", `Unable to save: ${err.message}`);
+    } finally {
+        if (isDate) {
+            dateSaveRevision++;
+            element.disabled = false;
+        }
     }
 }
 
@@ -453,7 +481,7 @@ function createRowElement(job) {
         <td class="priority-col sticky-col-2"><span class="priority-select priority-badge" data-level=""></span></td>
         <td class="folder-col truncate-cell sticky-col-3"></td>
         <td>
-            <input type="date" data-field="start_date" value="${job.start_date || ""}"
+            <input type="date" data-field="start_date" value="${job.start_date || ""}" data-original="${job.start_date || ""}"
                    onchange="updateField(this, ${job.sid}, 'start_date', this.value)">
         </td>
         <td class="mono"></td>
@@ -461,7 +489,7 @@ function createRowElement(job) {
         <td class="locus-col truncate-cell"></td>
         <td></td>
         <td>
-            <input type="date" data-field="is_there_a_deadline" value="${job.is_there_a_deadline || ""}"
+            <input type="date" data-field="is_there_a_deadline" value="${job.is_there_a_deadline || ""}" data-original="${job.is_there_a_deadline || ""}"
                    onchange="updateDeadline(this, ${job.sid}, this.value)">
         </td>
         ${boolCellsHtml}
@@ -479,14 +507,16 @@ async function syncJobsFromServer(isManual = false) {
     const tbody = document.querySelector("#jobs-table tbody");
     if (!tbody) return;
 
-    if (isManual) {
-        pendingDeactivatedSids.clear();
-    }
-
+    const sequence = ++refreshSequence;
+    const dateRevisionAtStart = dateSaveRevision;
     try {
         const response = await fetch("api/jobs");
         const data = await response.json();
-        if (!data.success || !Array.isArray(data.rows)) return;
+        if (sequence !== refreshSequence) return;
+        if (!response.ok || !data.success || !Array.isArray(data.rows)) {
+            throw new Error("Invalid or unsuccessful refresh response");
+        }
+        if (isManual) pendingDeactivatedSids.clear();
 
         const activeEl = document.activeElement;
         const incomingSids = new Set(data.rows.map(r => String(r.sid)));
@@ -521,11 +551,15 @@ async function syncJobsFromServer(isManual = false) {
             updateTrackerRowDisplay(tr, job);
 
             const startInp = tr.querySelector('input[data-field="start_date"]');
-            if (startInp && activeEl !== startInp) startInp.value = job.start_date || "";
+            if (dateRevisionAtStart === dateSaveRevision && startInp && !startInp.disabled && activeEl !== startInp) {
+                startInp.value = job.start_date || "";
+                startInp.dataset.original = startInp.value;
+            }
 
             const deadlineInp = tr.querySelector('input[data-field="is_there_a_deadline"]');
-            if (deadlineInp && activeEl !== deadlineInp) {
+            if (dateRevisionAtStart === dateSaveRevision && deadlineInp && !deadlineInp.disabled && activeEl !== deadlineInp) {
                 deadlineInp.value = job.is_there_a_deadline || "";
+                deadlineInp.dataset.original = deadlineInp.value;
                 classifyDeadlineInput(deadlineInp);
             }
 
@@ -543,9 +577,17 @@ async function syncJobsFromServer(isManual = false) {
         sortTrackerRows();
         applyFilters();
         updateLastSyncLabel();
-        if (isManual) showStatus("success", "Synced latest jobs");
+        if (isManual) {
+            showStatus("success", "Synced latest jobs");
+        } else {
+            const statusEl = document.getElementById("status-msg");
+            if (statusEl && statusEl.textContent === REFRESH_ERROR_MESSAGE) statusEl.classList.remove("visible");
+        }
     } catch (err) {
-        if (isManual) showStatus("error-toast", "Failed to refresh jobs.");
+        if (sequence !== refreshSequence) return;
+        showRefreshFailure();
+        if (isManual) showStatus("error-toast", REFRESH_ERROR_MESSAGE);
+        console.error("Failed to refresh jobs:", err);
     }
 }
 

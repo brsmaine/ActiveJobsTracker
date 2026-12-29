@@ -1,6 +1,6 @@
 import importlib.util
 import json
-from datetime import datetime
+from datetime import date, datetime
 from html import unescape
 from pathlib import Path
 import re
@@ -146,9 +146,12 @@ class PriorityPageTests(unittest.TestCase):
         with self.module.app.test_request_context():
             row = {field: False for field in self.module.BOOLEAN_FIELDS}
             row.update(sid=1, job_no="123", priority=10, primary_contact="Contact", folder_name="Folder A", client_name="Different client", rev_no=None, owner=None, locus_addr=None, town=None,
-                       start_date=None, is_there_a_deadline=None, date_file_closed=None, highlighted_col="cad")
+                       start_date=date(2026, 1, 2), is_there_a_deadline=date(2026, 2, 3), date_file_closed=None, highlighted_col="cad")
             html = self.module.render_template("index.html", rows=[row], error=None, **self.module.get_env_context())
         self.assertIn('<a href="priority?job=1">123</a>', html)
+        self.assertIn('data-original="2026-01-02"', html)
+        self.assertIn('data-original="2026-02-03"', html)
+        self.assertIn('id="last-sync" role="status" aria-live="polite"', html)
         self.assertIn('<span class="priority-select priority-badge" data-level="10">10</span>', html)
         self.assertLess(html.index('>Job No</th>'), html.index('>Priority</th>'))
         self.assertLess(html.index('>Priority</th>'), html.index('>Folder Name</th>'))

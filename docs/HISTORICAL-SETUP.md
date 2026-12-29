@@ -2,6 +2,53 @@
 
 This describes the original installation only. The backend code, QGIS Python 3.7 environment, paths, and network settings are historical examples; do not use them to deploy the current release. Follow [deployment and rollback](DEPLOYMENT.md) instead.
 
+## Original system architecture
+
+```mermaid
+flowchart TD
+    Client["Intranet Browser Client<br/>LAN Subnet 192.168.1.x<br/>localStorage Highlights"] -->|HTTP :80| IIS["Windows Server 2019 — IIS Reverse Proxy (192.168.1.102:80)"]
+    IIS --> IPCheck{"Web-IP-Security<br/>Allow 192.168.1.0/24 & Loopback Only"}
+    IPCheck -->|External - Public Internet Blocked| Forbidden["HTTP 403.6 Forbidden"]
+    IPCheck -->|Intranet| SubApp["IIS Sub-App /jobs/<br/>URL Rewrite + ARR Proxy"]
+    SubApp -->|Proxy to Loopback :5000| Waitress["Waitress WSGI Server<br/>Loopback Port 5000"]
+    subgraph Service["Background Windows Service: BRSJobsWeb (NSSM + QGIS Python 3.7)"]
+        Waitress --> Flask["WebTableViewer.py (Flask)<br/>GET / -> templates/index.html<br/>POST /update -> JSON SQL"]
+    end
+    Flask -->|TCP :5432<br/>psycopg2 SELECT active jobs & parameterized UPDATE by sid| PG[("PostgreSQL Database Server (192.168.1.101:5432)<br/>Databases: BRS_GIS_PRD / BRS_GIS_DEV<br/>Table: brs_jobs (Unique Key: sid)")]
+```
+
+## Historical workflow-column example
+
+This original example is incomplete for the current application and is not a migration to run as-is. See [database setup and verification](DATABASE.md) before considering any schema change.
+
+```sql
+ALTER TABLE brs_jobs
+    ADD COLUMN IF NOT EXISTS sid                     SERIAL PRIMARY KEY,
+    ADD COLUMN IF NOT EXISTS start_date              DATE,
+    ADD COLUMN IF NOT EXISTS is_there_a_deadline     DATE,
+    ADD COLUMN IF NOT EXISTS active                  BOOLEAN DEFAULT TRUE,
+    ADD COLUMN IF NOT EXISTS drone                   BOOLEAN DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS schedule_chris          BOOLEAN DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS res_dept                BOOLEAN DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS field_work              BOOLEAN DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS cad                     BOOLEAN DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS res_dept_2              BOOLEAN DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS chris_2nd_visit         BOOLEAN DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS cad_changes             BOOLEAN DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS review_by_nick          BOOLEAN DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS back_to_cad_or_research BOOLEAN DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS nicholas_review_2       BOOLEAN DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS prelim_to_client        BOOLEAN DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS response_client         BOOLEAN DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS remove_prelim           BOOLEAN DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS invoicing               BOOLEAN DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS finalize_plan           BOOLEAN DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS close_case_gis          BOOLEAN DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS three_copies            BOOLEAN DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS file_w_registry         BOOLEAN DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS date_file_closed        DATE;
+```
+
 ## 3. Python Backend Setup (`WebTableViewer.py`)
 
 1. Create a local application directory on the IIS server (avoid mapped network drives such as `S:\` for Windows Services), for example: `C:\Apps\BRSJobs\` and subfolder `C:\Apps\BRSJobs\templates\`.

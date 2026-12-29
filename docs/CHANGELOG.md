@@ -1,5 +1,19 @@
 # Updates and changelog
 
+## Version 2.5 - December 29, 2026
+
+### Reliability
+
+- Active-page date inputs restore the previous displayed value if a save fails, and automatic or manual refresh failures are shown in the sync indicator.
+
+### Documentation and packaging
+
+- Reorganized the README into focused architecture, user, database, troubleshooting, testing, release, deployment, and historical setup guides.
+- Added PRD and DEV links and screenshots using fictional data; the user guide illustrates navigation, workflow, invoicing filters, notes, priorities, and deadlines.
+- Updated the architecture diagram to distinguish PRD and DEV, and documented database requirements, safe schema verification, and troubleshooting steps.
+- Simplified release ZIP names to `ActiveJobsTracker-<version>.zip` while retaining the commit and build details in the manifest. Packages include the linked documentation and screenshots.
+- Added automated documentation, version, and deployment ZIP integrity checks to CI.
+
 ## Updates - December 28, 2026
 
 ### Active tracker
