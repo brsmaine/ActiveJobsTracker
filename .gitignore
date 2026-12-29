@@ -7,3 +7,6 @@
 /jobs/config.json
 /tests/__pycache__/
 /dist/
+/jobs/config_DEV.json
+/jobs/config_sGIS.json
+/jobs/secret.key
