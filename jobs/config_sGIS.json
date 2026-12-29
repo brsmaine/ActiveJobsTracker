@@ -1,7 +1,0 @@
-{
-    "host": "192.168.1.101",
-    "port": "5432",
-    "database": "BRS_GIS_DEV",
-    "user": "postgres",
-    "encrypted_password": "gAAAAABrGMElVDx_8fw5fwZXZK501CwrHIEiWpXi10eFe2jzN0tYmr0-6HNvjFWnFwEmqKOBSJGfQMauZzuyml3R1iEbXQiQbA=="
-}

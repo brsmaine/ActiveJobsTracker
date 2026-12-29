@@ -1,5 +1,11 @@
 # Updates and changelog
 
+## Version 2.5.2 - December 29, 2026
+
+### Repository
+
+- Stopped tracking `secret.key`, `config_DEV.json`, and `config_sGIS.json` and added them to `.gitignore`. They remain in earlier Git history. Updating another checkout removes its copies of these files, so back them up first.
+
 ## Version 2.5.1 - December 29, 2026
 
 ### Documentation
