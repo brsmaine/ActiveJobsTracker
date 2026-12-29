@@ -79,6 +79,25 @@ def check_has_last_modified():
 HAS_LAST_MODIFIED = check_has_last_modified()
 
 
+def read_app_version():
+    # Deployed packages keep VERSION beside this file; a checkout keeps it one level up.
+    for folder in (BASE_DIR, os.path.dirname(BASE_DIR)):
+        try:
+            with open(os.path.join(folder, "VERSION"), "r", encoding="utf-8") as version_file:
+                return version_file.read().strip()
+        except OSError:
+            continue
+    return ""
+
+
+APP_VERSION = read_app_version()
+
+
+@app.context_processor
+def inject_app_version():
+    return {"app_version": APP_VERSION}
+
+
 def get_env_context():
     db_name = DB_CONFIG.get("database", "UNKNOWN")
     upper_db = db_name.upper()
