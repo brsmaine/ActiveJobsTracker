@@ -1,5 +1,11 @@
 # Updates and changelog
 
+## Version 2.6.3 - December 29, 2026
+
+### Documentation
+
+- Replaced the database diagrams with the supplied SVG and included it in release packages.
+
 ## Version 2.6.2 - December 29, 2026
 
 ### Documentation

@@ -10,103 +10,13 @@ The application uses an existing PostgreSQL `brs_jobs` table. It does not create
 
 ## Page fields and database columns
 
-Both pages use one table, `brs_jobs`. Fields are grouped below; select a group to see its page fields and columns.
+Both pages use one table, `brs_jobs`. The diagram groups the database columns by their role on the Active and Priority pages.
 
-```mermaid
-flowchart LR
-    active["Active page"] --> details["Job details"]
-    active --> schedule["Priority, dates and status"]
-    active --> workflow["Workflow checkboxes"]
-    priority["Priority page"] --> details
-    priority --> schedule
-    details --> jobs[("brs_jobs")]
-    schedule --> jobs
-    workflow --> jobs
-```
-
-- [Job details](#job-details)
-- [Priority, dates and status](#priority-dates-and-status)
-- Workflow checkboxes: [fieldwork](#fieldwork), [research and CAD](#research-and-cad), [review and client](#review-and-client), [closeout](#closeout)
-
-In the diagrams below, a double arrow means the page can edit the value; a plain line means it is display only.
-
-### Job details
-
-```mermaid
-flowchart LR
-    a_job["Active: Job No"] --- job_no --- p_job["Priority: job_no"]
-    a_folder["Active: Folder Name"] --- folder_name --- p_folder["Priority: folder_name"]
-    a_contact["Active: Primary Contact"] --- primary_contact --- p_contact["Priority: primary_contact"]
-    a_rev["Active: Rev"] --- rev_no
-    a_locus["Active: Locus Addr"] --- locus_addr
-    a_town["Active: Town"] --- town
-```
-
-### Priority, dates and status
-
-```mermaid
-flowchart LR
-    a_priority["Active: Priority"] --- priority <--> p_priority["Priority: priority"]
-    a_deadline["Active: Deadline"] <--> is_there_a_deadline <--> p_deadline["Priority: Deadline"]
-    a_highlight["Active: Cell highlight"] <--> highlighted_col --- p_status["Priority: Status"]
-    a_start["Active: Start Date"] <--> start_date
-    a_active["Active: Active"] <--> active_col["active"]
-    notes <--> p_notes["Priority: Notes"]
-```
-
-### Fieldwork
-
-Active page only.
-
-```mermaid
-flowchart LR
-    a_drone["Drone"] <--> drone
-    a_wetlands["Wetlands"] <--> wetlands
-    a_sched["FIELDWORK SCHED"] <--> schedule_chris
-    a_field["Field Work"] <--> field_work
-    a_field2["FIELDWORK 2"] <--> chris_2nd_visit
-```
-
-### Research and CAD
-
-Active page only.
-
-```mermaid
-flowchart LR
-    a_res["Res Dept"] <--> res_dept
-    a_cad["CAD"] <--> cad
-    a_res2["Res Dept 2"] <--> res_dept_2
-    a_changes["CAD Changes"] <--> cad_changes
-    a_return["RES/CAD RETURN"] <--> back_to_cad_or_research
-```
-
-### Review and client
-
-Active page only.
-
-```mermaid
-flowchart LR
-    a_nick["Rev Nick"] <--> review_by_nick
-    a_nick2["REVIEW BY NICK 2"] <--> nicholas_review_2
-    a_prelim["CLIENT PRELIM"] <--> prelim_to_client
-    a_response["CLIENT RESPONSE"] <--> response_client
-    a_remove["Rem Prelim"] <--> remove_prelim
-```
-
-### Closeout
-
-Active page only.
-
-```mermaid
-flowchart LR
-    a_invoice["Invoicing"] <--> invoicing
-    a_finalize["Finalize Plan"] <--> finalize_plan
-    a_close["Close GIS"] <--> close_case_gis
-    a_copies["3 Copies"] <--> three_copies
-    a_registry["File Registry"] <--> file_w_registry
-```
+![Database diagram showing Active and Priority page relationships to grouped brs_jobs columns](images/database_diagram.svg)
 
 ### Notes on the data
+
+- Both pages can edit the deadline. The Active page edits the start date, active status, workflow checkboxes and highlight; the Priority page edits priority and notes.
 
 - Both pages list only jobs where `active` is true.
 - `sid` is not displayed. It must uniquely identify each job because saves use it to find the row.

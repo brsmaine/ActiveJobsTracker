@@ -40,6 +40,7 @@ $files = [ordered]@{
 	'docs/images/invoicing.png' = 'docs\images\invoicing.png'
 	'docs/images/notes.png' = 'docs\images\notes.png'
 	'docs/images/diagram.svg' = 'docs\images\diagram.svg'
+	'docs/images/database_diagram.svg' = 'docs\images\database_diagram.svg'
 	'VERSION' = 'VERSION'
 	'iis-example/web.config' = 'jobs\web.config'
 }
