@@ -4,18 +4,7 @@
 
 The application serves an internal Active tracker and Priority page backed by PostgreSQL. This diagram describes the current application and recommended deployment arrangement, not a verified inventory of any particular server. See the [deployment guide](DEPLOYMENT.md) for operational steps and the [historical setup](HISTORICAL-SETUP.md) for the original diagram.
 
-```mermaid
-flowchart TD
-    Browser["Intranet browser<br/>Active tracker and Priority page"]
-    Browser -->|"PRD: /jobs/"| PrdIIS["IIS PRD sub-application<br/>URL Rewrite and ARR"]
-    Browser -->|"DEV: /jobs.dev/"| DevIIS["IIS DEV sub-application<br/>URL Rewrite and ARR"]
-    PrdIIS -->|"Proxy to PRD listener"| PrdApp["PRD service<br/>Waitress + Flask"]
-    DevIIS -->|"Proxy to DEV listener"| DevApp["DEV service<br/>Waitress + Flask"]
-    PrdConfig["PRD config.json and secret.key"] --> PrdApp
-    DevConfig["DEV config.json and secret.key"] --> DevApp
-    PrdApp -->|"psycopg2 pool"| PrdDB[("PostgreSQL PRD<br/>brs_jobs")]
-    DevApp -->|"psycopg2 pool"| DevDB[("PostgreSQL DEV<br/>brs_jobs")]
-```
+![System architecture showing browser, PRD and DEV IIS applications, Flask services, configuration and PostgreSQL databases](images/diagram.svg)
 
 ### How the layers fit together
 
