@@ -1,0 +1,204 @@
+# Historical installation reference
+
+This describes the original installation only. The backend code, QGIS Python 3.7 environment, paths, and network settings are historical examples; do not use them to deploy the current release. Follow [deployment and rollback](DEPLOYMENT.md) instead.
+
+## 3. Python Backend Setup (`WebTableViewer.py`)
+
+1. Create a local application directory on the IIS server (avoid mapped network drives such as `S:\` for Windows Services), for example: `C:\Apps\BRSJobs\` and subfolder `C:\Apps\BRSJobs\templates\`.
+2. Install required Python packages into your QGIS Python environment (or standalone Python 3.11+):
+   ```cmd
+   "C:\Program Files\QGIS 3.18\apps\Python37\python.exe" -m pip install flask psycopg2-binary waitress
+   ```
+3. Place your dark-mode HTML template at `C:\Apps\BRSJobs\templates\index.html` (ensuring relative `fetch("update", ...)` routing is used for sub-application compatibility).
+4. Save the backend code as `C:\Apps\BRSJobs\WebTableViewer.py` (update `database` and `password` as needed):
+
+```python
+import os
+from flask import Flask, render_template, request, jsonify
+import psycopg2
+from psycopg2.extras import RealDictCursor
+from waitress import serve
+
+BASE_DIR = os.path.abspath(os.path.dirname(__file__))
+TEMPLATE_DIR = os.path.join(BASE_DIR, "templates")
+app = Flask(__name__, template_folder=TEMPLATE_DIR)
+
+DB_CONFIG = {
+    "host": "192.168.1.101",
+    "port": "5432",
+    "database": "BRS_GIS_DEV",  # Change to BRS_GIS_PRD for production
+    "user": "postgres",
+    "password": "YOUR_POSTGRES_PASSWORD"
+}
+
+SQL_QUERY = """
+    SELECT
+        sid, start_date, job_no, priority, rev_no, primary_contact,
+        folder_name, locus_addr, town,
+        is_there_a_deadline, active, drone, schedule_chris,
+        res_dept, field_work, cad, res_dept_2, chris_2nd_visit,
+        cad_changes, review_by_nick, back_to_cad_or_research,
+        nicholas_review_2, prelim_to_client, response_client,
+        remove_prelim, invoicing, finalize_plan, close_case_gis,
+        three_copies, file_w_registry, date_file_closed
+    FROM brs_jobs
+    WHERE active IS TRUE
+    ORDER BY
+        CASE WHEN priority BETWEEN 1 AND 20 THEN 0 WHEN priority IS NULL THEN 2 ELSE 1 END,
+        CASE WHEN priority BETWEEN 1 AND 20 THEN priority END ASC,
+        CASE WHEN priority IS NOT NULL AND priority NOT BETWEEN 1 AND 20 THEN priority END ASC,
+        job_no DESC;
+"""
+
+BOOLEAN_FIELDS = {
+    "active", "drone", "schedule_chris", "res_dept", "field_work",
+    "cad", "res_dept_2", "chris_2nd_visit", "cad_changes",
+    "review_by_nick", "back_to_cad_or_research", "nicholas_review_2",
+    "prelim_to_client", "response_client", "remove_prelim",
+    "invoicing", "finalize_plan", "close_case_gis",
+    "three_copies", "file_w_registry"
+}
+DATE_FIELDS = {"start_date", "is_there_a_deadline", "date_file_closed"}
+ALLOWED_UPDATE_FIELDS = BOOLEAN_FIELDS | DATE_FIELDS
+
+@app.route("/")
+def index():
+    conn = None
+    try:
+        conn = psycopg2.connect(**DB_CONFIG)
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute(SQL_QUERY)
+            rows = cur.fetchall()
+            return render_template("index.html", rows=rows, error=None)
+    except Exception as e:
+        return render_template("index.html", rows=[], error=str(e))
+    finally:
+        if conn:
+            conn.close()
+
+@app.route("/update", methods=["POST"])
+def update_job():
+    data = request.get_json()
+    row_sid = data.get("sid")
+    field = data.get("field")
+    value = data.get("value")
+
+    if field not in ALLOWED_UPDATE_FIELDS:
+        return jsonify({"success": False, "error": "Invalid field"}), 400
+
+    db_value = bool(value) if field in BOOLEAN_FIELDS else (value if value else None)
+    conn = None
+    try:
+        conn = psycopg2.connect(**DB_CONFIG)
+        with conn.cursor() as cur:
+            cur.execute(f"UPDATE brs_jobs SET {field} = %s WHERE sid = %s;", (db_value, row_sid))
+            conn.commit()
+        return jsonify({"success": True})
+    except Exception as e:
+        if conn:
+            conn.rollback()
+        return jsonify({"success": False, "error": str(e)}), 500
+    finally:
+        if conn:
+            conn.close()
+
+if __name__ == "__main__":
+    loopback = ".".join(["127", "0", "0", "1"])
+    serve(app, host=loopback, port=5000)
+```
+---
+
+## 4. Windows Service Setup via NSSM
+
+Wrap `WebTableViewer.py` as a background Windows Service so it starts automatically on server reboot without requiring a logged-in user session.
+
+1. Download **NSSM** (Non-Sucking Service Manager) and extract `nssm.exe` to `C:\Tools\nssm\`.
+2. Open an **Administrator Command Prompt** and run:
+   ```cmd
+   C:\Tools\nssm\nssm.exe install BRSJobsWeb
+   ```
+3. Configure the NSSM tabs as shown below:
+
+| NSSM Tab | Field | Value to Enter |
+| :--- | :--- | :--- |
+| **Application** | Path | `C:\Program Files\QGIS 3.18\apps\Python37\python.exe` |
+| **Application** | Startup directory | `C:\Apps\BRSJobs` *(must be a local/UNC path, never a mapped drive)* |
+| **Application** | Arguments | `WebTableViewer.py` |
+| **I/O** | Output / Error | `C:\Logs\brsjobs_out.log` and `C:\Logs\brsjobs_err.log` |
+| **Environment** | Environment variables | `PYTHONHOME=C:\Program Files\QGIS 3.18\apps\Python37`<br>`PYTHONPATH=C:\Program Files\QGIS 3.18\apps\Python37\Lib;C:\Program Files\QGIS 3.18\apps\Python37\Lib\site-packages`<br>`PATH=C:\Program Files\QGIS 3.18\apps\Python37;C:\Program Files\QGIS 3.18\apps\Python37\Scripts;C:\Program Files\QGIS 3.18\bin;%PATH%` |
+
+4. Click **Install service**, then start it:
+   ```cmd
+   net start BRSJobsWeb
+   ```
+
+---
+
+## 5. Windows Server 2019 IIS Reverse Proxy & Intranet Lockdown
+
+### Step A: Install Required IIS Modules & Features
+
+1. Download and install the standalone x64 MSI for **URL Rewrite Module 2.1** from IIS.net.
+2. Download and install the standalone x64 MSI for **Application Request Routing (ARR) 3.0** from IIS.net.
+3. In **Administrator PowerShell**, install IIS IP Security and unlock its configuration delegation:
+   ```powershell
+   Install-WindowsFeature -Name Web-IP-Security
+   & "$env:windir\system32\inetsrv\appcmd.exe" unlock config -section:system.webServer/security/ipSecurity
+   ```
+
+### Step B: Enable ARR Server Proxy
+
+1. Open **IIS Manager** (`inetmgr`) and click the top-level **Server Name** node.
+2. Double-click **Application Request Routing Cache** -> click **Server Proxy Settings...** in the right **Actions** pane.
+3. Check **Enable proxy** *(leave "Use URL Rewrite to inspect incoming requests" unchecked)* and click **Apply**.
+
+### Step C: Create the `/jobs` Sub-Application & `web.config`
+
+1. In **IIS Manager**, right-click **Default Web Site** (or your existing parent site) -> **Add Application...**:
+   * **Alias:** `jobs`
+   * **Physical path:** `S:\inetpub\wwwroot\jobs` (or `C:\inetpub\wwwroot\jobs`)
+2. Run this **Administrator PowerShell** command to generate `web.config` inside that physical folder (blocks public IPs with `403.6`, enforces trailing slash `/jobs/`, and proxies requests to Waitress on port `5000` without copy-paste IP truncation):
+
+```powershell
+$jobsConfig = "S:\inetpub\wwwroot\jobs\web.config" # Update if using C:\inetpub\wwwroot\jobs\web.config
+$loopback = @("127","0","0","1") -join "."
+$targetUrl = "http://${loopback}:5000/{R:1}"
+
+@"
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <system.webServer>
+        <security>
+            <ipSecurity allowUnlisted="false">
+                <clear />
+                <add ipAddress="$loopback" allowed="true" />
+                <add ipAddress="::1" allowed="true" />
+                <add ipAddress="192.168.1.0" subnetMask="255.255.255.0" allowed="true" />
+            </ipSecurity>
+        </security>
+        <rewrite>
+            <rules>
+                <clear />
+                <rule name="AddTrailingSlashToJobs" stopProcessing="true">
+                    <match url="^$" />
+                    <conditions>
+                        <add input="{REQUEST_URI}" pattern="^/jobs$" ignoreCase="true" />
+                    </conditions>
+                    <action type="Redirect" url="/jobs/" redirectType="Permanent" />
+                </rule>
+                <rule name="ReverseProxyBRSJobs" stopProcessing="true">
+                    <match url="(.*)" />
+                    <action type="Rewrite" url="$targetUrl" />
+                </rule>
+            </rules>
+        </rewrite>
+    </system.webServer>
+</configuration>
+"@ | Set-Content -Path $jobsConfig -Encoding UTF8
+```
+
+### Post-Deployment Verification Checklist
+
+1. **Verify Local Listener:** Confirm `netstat -ano | findstr :5000` shows Waitress listening locally on port `5000`.
+2. **Test Intranet Access & Saves:** Open `http://192.168.1` from an intranet PC and verify the page loads (`/jobs` redirects to `/jobs/`) and saves checkbox/date toggles.
+3. **Verify Public Blocking:** Test your public domain + `/jobs` from an external cellular connection to confirm IIS returns **403 - Forbidden** while your main public site remains accessible.

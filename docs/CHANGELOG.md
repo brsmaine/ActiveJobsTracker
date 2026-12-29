@@ -1,0 +1,40 @@
+# Updates and changelog
+
+## Updates - December 28, 2026
+
+### Active tracker
+
+- Only checkbox-column headers are vertical. Labels start at the bottom of the header, nearest the checkbox cells, and extend upward.
+- **Active** is now the last column, after **File Registry**. **Date Closed** was removed from the displayed table, including rows added during refresh; its database field remains unchanged.
+- Updated header labels without renaming database fields:
+
+  | Database field | Display label |
+  |---|---|
+  | `schedule_chris` | FIELDWORK SCHED |
+  | `chris_2nd_visit` | FIELDWORK 2 |
+  | `back_to_cad_or_research` | RES/CAD RETURN |
+  | `nicholas_review_2` | REVIEW BY NICK 2 |
+  | `prelim_to_client` | CLIENT PRELIM |
+  | `response_client` | CLIENT RESPONSE |
+
+### Priority page and sorting
+
+- Workflow status badges use the matching Active-page header names, all uppercase, rather than raw database keys. Existing status colors are preserved.
+- The invoicing filter was moved from Active to Priority. It starts with all jobs visible and cycles through hiding invoicing-highlighted jobs, showing only invoicing-highlighted jobs, and showing all jobs. The button names the next action: **Hide Invoicing**, **Invoicing ONLY**, then **Show All**. The page heading describes the current filter.
+- Invoicing filtering is based on the saved highlighted workflow cell (`highlighted_col = 'invoicing'`), not whether the Invoicing checkbox is checked.
+- The Priority counter now shows **Showing X of Y active jobs**, updating the visible count when filtering changes.
+- Empty priorities display **N/A** (still stored as NULL). The final Priority-page **Deadline** column is editable and saves immediately, including clearing a date. Both pages share the same date-picker styling and deadline colors: overdue red, today through 14 days amber, and later green. Deadline sorting is chronological with empty dates last. Failed saves restore the previous date and show an error.
+- Priority Status sorting uses the displayed label instead of the database key; priority sorting reads the current dropdown value. Active-page sorting was verified to use cell text, numeric priorities, dates, and checkbox values. Notes retain their timestamp-based sorting, and empty values remain last.
+
+### Live-site performance
+
+- Investigated `http://192.168.1.102/jobs.dev/`: the first byte arrived in about **0.31 seconds**, but downloading the **1,244,953-byte** uncompressed HTML response took **17-25 seconds**. The jobs API returned about **55 KB** in **1.30 seconds**, pointing to response transfer as the main bottleneck.
+- IIS compression was enabled on the deployed server. A subsequent response included `Content-Encoding: gzip`, downloaded **118,151 bytes** (about **90% smaller**), and completed in **2.13 seconds**. These are observed timings, not guaranteed performance targets.
+- Deployment guidance: install IIS Static and Dynamic Content Compression, enable both in the site's **Compression** settings, and ensure dynamic MIME types include `text/*`, `application/json`, and JavaScript. Responses forwarded through ARR may require dynamic compression even for CSS/JavaScript. Verify the live response includes `Content-Encoding: gzip`.
+- Browser caching, pagination, and refresh optimizations were discussed as possible follow-ups; they have not been implemented.
+
+### Validation
+
+- All **20 Priority-page regression tests** passed after the changes.
+- Browser checks in Edge verified displayed-label sorting, numeric/date/checkbox sorting, and preservation of invoicing filtering. `git diff --check` passed.
+- Use **Ctrl+F5** after deployment to reload changed styles and scripts.

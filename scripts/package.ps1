@@ -26,6 +26,12 @@ $files = [ordered]@{
 	'templates/workflow_columns.html' = 'jobs\templates\workflow_columns.html'
 	'requirements.txt' = 'requirements.txt'
 	'README.md' = 'README.md'
+	'docs/ARCHITECTURE.md' = 'docs\ARCHITECTURE.md'
+	'docs/CHANGELOG.md' = 'docs\CHANGELOG.md'
+	'docs/TESTING.md' = 'docs\TESTING.md'
+	'docs/RELEASE.md' = 'docs\RELEASE.md'
+	'docs/DEPLOYMENT.md' = 'docs\DEPLOYMENT.md'
+	'docs/HISTORICAL-SETUP.md' = 'docs\HISTORICAL-SETUP.md'
 	'VERSION' = 'VERSION'
 	'iis-example/web.config' = 'jobs\web.config'
 }
@@ -49,7 +55,7 @@ $manifest = [ordered]@{
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 $output = (Resolve-Path $OutputDirectory).Path
 $suffix = if ($dirty) { '-dirty' } else { '' }
-$name = 'ActiveJobsTracker-{0}-{1}-{2}{3}.zip' -f $version, $commit.Substring(0, 12), $builtAt.ToString('yyyyMMdd-HHmmssfff'), $suffix
+$name = 'ActiveJobsTracker-{0}{1}.zip' -f $version, $suffix
 $archivePath = Join-Path $output $name
 Add-Type -AssemblyName System.IO.Compression
 $stream = [System.IO.File]::Open($archivePath, [System.IO.FileMode]::CreateNew)
